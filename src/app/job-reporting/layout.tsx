@@ -21,7 +21,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   const activeItem = ALL_ITEMS.find((i) => isActive(pathname, i.url));
-  const title = activeItem?.heading ?? activeItem?.title ?? "Dashboard";
+  const title = activeItem?.heading ?? activeItem?.title ?? "";
 
   // Replace with your real logout logic
   const handleLogout = () => {

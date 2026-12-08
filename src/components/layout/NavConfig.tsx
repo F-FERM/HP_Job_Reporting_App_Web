@@ -25,9 +25,10 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Modules",
     items: [
+       { title: "Customer", heading: "Customer", url: "/customer", icon: Users },
       { title: "Job Form", heading: "Job Form", url: "/job-form", icon: ClipboardList },
       { title: "Reports", heading: "Reports", url: "/reports", icon: BarChart3 },
-      { title: "Customer", heading: "Customer", url: "/customer", icon: Users },
+     
     ],
   },
 ];

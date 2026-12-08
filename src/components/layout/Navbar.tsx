@@ -58,24 +58,26 @@ export default function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-3 rounded-b-[10px] bg-white px-3 py-[10px] sm:gap-4 sm:px-[25px]">
-      {/* Mobile menu trigger */}
+    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] sm:gap-4 sm:px-[25px]">
+      {/* Mobile menu trigger: hamburger only on phones, logo returns from sm up */}
       <button
         type="button"
         onClick={onOpenMobile}
         aria-label="Open menu"
-        className="flex shrink-0 items-center gap-2 rounded-md p-1 transition-colors hover:bg-[#0d85cc]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d85cc] md:hidden"
+        className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg transition-colors hover:bg-[#0d85cc]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d85cc] sm:w-auto sm:px-2 md:hidden"
       >
-        <Logo height={28} />
-        <Menu size={22} className="text-[#0d85cc]" />
+        <span className="hidden sm:block">
+          <Logo height={28} />
+        </span>
+        <Menu size={24} className="text-[#0d85cc]" />
       </button>
 
-      <h1 className="min-w-0 truncate text-base font-semibold uppercase tracking-wide text-black sm:text-xl md:mr-4">
+      <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold uppercase tracking-wide text-black sm:flex-none sm:text-xl md:mr-4">
         {title}
       </h1>
 
       {/* Right: Settings and Profile */}
-      <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5 md:gap-8">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-5 md:gap-8">
         {/* Settings */}
         <div className="relative" ref={settingsRef}>
           <button
@@ -131,7 +133,7 @@ export default function Navbar({
               setProfileOpen((p) => !p);
               setSettingsOpen(false);
             }}
-            className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E5E5E5] bg-white p-1 shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] transition-all duration-200 hover:border-[#0d85cc] hover:shadow-md sm:gap-[10px] sm:p-[6px] sm:pr-2"
+            className="flex cursor-pointer items-center gap-2 rounded-full border border-transparent bg-white p-0 transition-all duration-200 hover:border-[#0d85cc] sm:gap-[10px] sm:border-[#E5E5E5] sm:p-[6px] sm:pr-2 sm:shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] sm:hover:shadow-md"
           >
             {/* Name + role: hidden on phones so only the avatar shows */}
             <div className="hidden flex-col gap-[2px] pl-3 text-left sm:flex">
