@@ -1,0 +1,191 @@
+"use client";
+
+import { IconSettings } from "@tabler/icons-react";
+import { LogOut, Menu, User } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import Logo from "./Logo";
+import { SETTINGS_ITEMS } from "./NavConfig";
+
+interface NavbarProps {
+  title: string;
+  onOpenMobile: () => void;
+  userName?: string;
+  userRole?: string;
+  onLogout?: () => void;
+  onOpenProfile?: () => void;
+}
+
+export default function Navbar({
+  title,
+  onOpenMobile,
+  userName = "Name",
+  userRole = "Owner",
+  onLogout,
+  onOpenProfile,
+}: NavbarProps) {
+  const router = useRouter();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdowns on outside click / touch / Escape
+  useEffect(() => {
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      const t = e.target as Node;
+      if (settingsRef.current && !settingsRef.current.contains(t)) {
+        setSettingsOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(t)) {
+        setProfileOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSettingsOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  return (
+    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-3 rounded-b-[10px] bg-[#EFEFEF] px-3 py-[10px] sm:gap-4 sm:px-[25px]">
+      {/* Mobile menu trigger */}
+      <button
+        type="button"
+        onClick={onOpenMobile}
+        aria-label="Open menu"
+        className="flex shrink-0 items-center gap-2 md:hidden"
+      >
+        <Logo size={32} />
+        <Menu size={20} className="text-gray-600" />
+      </button>
+
+      <h1 className="min-w-0 truncate text-[16px] font-semibold uppercase tracking-wide text-black sm:text-xl md:mr-4">
+        {title}
+      </h1>
+
+      {/* Right — Settings and Profile */}
+      <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5 md:gap-8">
+        {/* Settings */}
+        <div className="relative" ref={settingsRef}>
+          <button
+            type="button"
+            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors duration-200 hover:bg-gray-100"
+            onClick={() => {
+              setSettingsOpen((p) => !p);
+              setProfileOpen(false);
+            }}
+            aria-label="Settings"
+            aria-expanded={settingsOpen}
+          >
+            <IconSettings size={24} className="cursor-pointer text-gray-600" />
+          </button>
+
+          {settingsOpen && (
+            <div
+              className="absolute right-0 top-full z-50 mt-2 rounded-xl border border-gray-100 bg-white p-2 shadow-xl"
+              style={{ minWidth: "140px", maxWidth: "calc(100vw - 1.5rem)" }}
+            >
+              <div className="flex flex-row flex-wrap justify-center gap-1">
+                {SETTINGS_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      onClick={() => {
+                        router.push(item.url);
+                        setSettingsOpen(false);
+                      }}
+                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-gray-50"
+                    >
+                      <Icon size={20} strokeWidth={1.5} />
+                      <span className="whitespace-nowrap text-xs font-medium">
+                        {item.title}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Profile pill */}
+        <div className="relative" ref={profileRef}>
+          <button
+            type="button"
+            aria-label="Profile menu"
+            aria-expanded={profileOpen}
+            onClick={() => {
+              setProfileOpen((p) => !p);
+              setSettingsOpen(false);
+            }}
+            className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E5E5E5] bg-white p-1 shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] transition-shadow duration-200 hover:shadow-md sm:gap-[10px] sm:p-[6px] sm:pr-2"
+          >
+            {/* Name + role: hidden on phones so only the avatar shows */}
+            <div className="hidden flex-col gap-[2px] pl-3 text-left sm:flex">
+              <p className="max-w-[120px] truncate text-[13px] font-bold uppercase leading-none tracking-[0.02em] text-gray-900 md:max-w-[180px] md:text-[15px]">
+                {userName}
+              </p>
+              <p className="max-w-[120px] truncate text-[11px] font-normal capitalize leading-none text-gray-400 md:max-w-[180px] md:text-[13px]">
+                {userRole}
+              </p>
+            </div>
+
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#542452] sm:h-10 sm:w-10">
+              <User size={20} color="#FFFFFF" strokeWidth={1.8} />
+            </div>
+          </button>
+
+          {profileOpen && (
+            <div className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] rounded-xl border border-gray-100 bg-white py-2 shadow-xl">
+              {/* Name/role shown here on phones, where the pill hides them */}
+              <div className="mb-1 border-b border-gray-100 px-4 pb-2 sm:hidden">
+                <p className="truncate text-sm font-bold uppercase text-gray-900">
+                  {userName}
+                </p>
+                <p className="truncate text-xs capitalize text-gray-400">
+                  {userRole}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onOpenProfile?.();
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50"
+              >
+                <User size={16} />
+                <span>Profile</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onLogout?.();
+                }}
+                className="mt-1 flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-red-500 transition-colors duration-150 hover:bg-red-50"
+              >
+                <LogOut size={16} />
+                <span>Logout</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

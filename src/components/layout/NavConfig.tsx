@@ -1,0 +1,44 @@
+import {
+  BarChart3,
+  Building2,
+  ClipboardList,
+  Palette,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface NavItem {
+  title: string;
+  heading?: string;
+  url: string;
+  icon: LucideIcon;
+}
+
+export interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
+
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    label: "Modules",
+    items: [
+      { title: "Job Form", heading: "Job Form", url: "/job-form", icon: ClipboardList },
+      { title: "Reports", heading: "Reports", url: "/reports", icon: BarChart3 },
+      { title: "Customer", heading: "Customer", url: "/customer", icon: Users },
+    ],
+  },
+];
+
+export const ALL_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
+
+
+export const SETTINGS_ITEMS: NavItem[] = [
+  { title: "User Group", url: "/settings/company", icon: Building2 },
+
+];
+
+export const isActive = (pathname: string, url: string) =>
+  pathname === url || pathname.startsWith(url + "/");
