@@ -5,27 +5,20 @@ import SidebarNav from "./SidebarNav";
 
 interface SidebarProps {
   pathname: string;
-  expanded: boolean;
-  onToggle: () => void;
+  /** Optional. Defaults to true (always expanded). */
+  expanded?: boolean;
 }
 
-export default function Sidebar({ pathname, expanded, onToggle }: SidebarProps) {
+export default function Sidebar({ pathname, expanded = true }: SidebarProps) {
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 hidden flex-col bg-white py-4 transition-[width] duration-200 ease-out md:flex ${
-        expanded ? "w-[244px]" : "w-[60px]"
+      className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-gray-100 bg-white transition-[width] duration-200 ease-out md:flex ${
+        expanded ? "w-[244px]" : "w-[68px]"
       }`}
     >
-      <div className="px-3">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
-          aria-expanded={expanded}
-          className="block cursor-pointer rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F24DEB]"
-        >
-          <Logo />
-        </button>
+      {/* Logo: centered, not clickable */}
+      <div className="flex h-[72px] shrink-0 items-center justify-center px-3">
+        <Logo height={expanded ? 44 : 32} />
       </div>
 
       <SidebarNav pathname={pathname} showLabels={expanded} />

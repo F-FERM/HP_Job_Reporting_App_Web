@@ -22,15 +22,15 @@ function SidebarLink({
       title={showLabel ? undefined : item.title}
       aria-label={item.title}
       aria-current={active ? "page" : undefined}
-      className={`flex h-[33px] w-full items-center gap-[10px] overflow-hidden rounded-[6px] border py-[5px] text-sm transition-colors ${
-        showLabel ? "px-[10px]" : "px-[8px]"
+      className={`flex min-h-[40px] w-full items-center gap-3 overflow-hidden rounded-md border text-base font-normal transition-colors ${
+        showLabel ? "px-3" : "justify-center px-0"
       } ${
         active
-          ? "border-[#5E155B2E] bg-[#F24DEB] font-medium text-white"
-          : "border-transparent text-gray-700 hover:border-[#5E155B2E] hover:bg-[#F24DEB] hover:text-white"
+          ? "border-[#0d85cc] bg-[#0d85cc] text-white"
+          : "border-transparent text-gray-700 hover:border-[#0d85cc] hover:bg-[#0d85cc] hover:text-white"
       }`}
     >
-      <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+      <Icon size={20} strokeWidth={1.8} className="shrink-0" />
       {showLabel && (
         <span className="truncate whitespace-nowrap">{item.title}</span>
       )}
@@ -49,14 +49,14 @@ export default function SidebarNav({
 }) {
   return (
     <nav
-      className="mt-4 flex min-h-0 flex-1 flex-col gap-[3px] overflow-y-auto overflow-x-hidden pl-3 pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin]"
+      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pb-4 [scrollbar-width:thin]"
       aria-label="Main navigation"
     >
       {NAV_SECTIONS.map((section, i) => (
-        <div key={section.label} className="flex flex-col gap-[3px]">
+        <div key={section.label} className="flex flex-col gap-1">
           {showLabels ? (
             <p
-              className={`mb-1.5 px-[10px] text-[12px] font-semibold uppercase leading-none text-[#8F8F8F] ${
+              className={`mb-1.5 px-3 text-xs font-semibold uppercase leading-none tracking-wide text-[#8F8F8F] ${
                 i === 0 ? "" : "mt-4"
               }`}
             >
@@ -65,6 +65,7 @@ export default function SidebarNav({
           ) : (
             i > 0 && <div className="mx-2 my-2 h-px bg-black/10" />
           )}
+
           {section.items.map((item) => (
             <SidebarLink
               key={item.url}

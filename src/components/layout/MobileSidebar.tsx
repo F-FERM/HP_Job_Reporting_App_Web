@@ -45,6 +45,7 @@ export default function MobileSidebar({
 
   return (
     <div className="md:hidden">
+      {/* Backdrop */}
       <div
         onClick={onClose}
         aria-hidden="true"
@@ -53,24 +54,26 @@ export default function MobileSidebar({
         }`}
       />
 
+      {/* Drawer */}
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
         aria-hidden={!open}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[244px] max-w-[85vw] flex-col bg-[#E4E4E4] py-4 transition-[transform,visibility] duration-200 ease-out ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[280px] max-w-[85vw] flex-col bg-white shadow-xl transition-[transform,visibility] duration-200 ease-out ${
           open ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between px-3">
-          <Logo />
+        {/* Header: logo centered, close button pinned right */}
+        <div className="relative flex h-[64px] shrink-0 items-center justify-center px-12">
+          <Logo height={40} />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="rounded-md p-1.5 text-gray-600 hover:bg-white"
+            className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-gray-600 transition-colors hover:bg-gray-100"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
 

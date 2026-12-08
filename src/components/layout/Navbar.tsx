@@ -58,29 +58,29 @@ export default function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-3 rounded-b-[10px] bg-[#EFEFEF] px-3 py-[10px] sm:gap-4 sm:px-[25px]">
+    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-3 rounded-b-[10px] bg-white px-3 py-[10px] sm:gap-4 sm:px-[25px]">
       {/* Mobile menu trigger */}
       <button
         type="button"
         onClick={onOpenMobile}
         aria-label="Open menu"
-        className="flex shrink-0 items-center gap-2 md:hidden"
+        className="flex shrink-0 items-center gap-2 rounded-md p-1 transition-colors hover:bg-[#0d85cc]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d85cc] md:hidden"
       >
-        <Logo size={32} />
-        <Menu size={20} className="text-gray-600" />
+        <Logo height={28} />
+        <Menu size={22} className="text-[#0d85cc]" />
       </button>
 
-      <h1 className="min-w-0 truncate text-[16px] font-semibold uppercase tracking-wide text-black sm:text-xl md:mr-4">
+      <h1 className="min-w-0 truncate text-base font-semibold uppercase tracking-wide text-black sm:text-xl md:mr-4">
         {title}
       </h1>
 
-      {/* Right — Settings and Profile */}
+      {/* Right: Settings and Profile */}
       <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5 md:gap-8">
         {/* Settings */}
         <div className="relative" ref={settingsRef}>
           <button
             type="button"
-            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors duration-200 hover:bg-gray-100"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-[#0d85cc] hover:text-white"
             onClick={() => {
               setSettingsOpen((p) => !p);
               setProfileOpen(false);
@@ -88,7 +88,7 @@ export default function Navbar({
             aria-label="Settings"
             aria-expanded={settingsOpen}
           >
-            <IconSettings size={24} className="cursor-pointer text-gray-600" />
+            <IconSettings size={24} className="cursor-pointer" />
           </button>
 
           {settingsOpen && (
@@ -107,7 +107,7 @@ export default function Navbar({
                         router.push(item.url);
                         setSettingsOpen(false);
                       }}
-                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-gray-50"
+                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-gray-700 transition-colors duration-150 hover:bg-[#0d85cc] hover:text-white"
                     >
                       <Icon size={20} strokeWidth={1.5} />
                       <span className="whitespace-nowrap text-xs font-medium">
@@ -131,7 +131,7 @@ export default function Navbar({
               setProfileOpen((p) => !p);
               setSettingsOpen(false);
             }}
-            className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E5E5E5] bg-white p-1 shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] transition-shadow duration-200 hover:shadow-md sm:gap-[10px] sm:p-[6px] sm:pr-2"
+            className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E5E5E5] bg-white p-1 shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] transition-all duration-200 hover:border-[#0d85cc] hover:shadow-md sm:gap-[10px] sm:p-[6px] sm:pr-2"
           >
             {/* Name + role: hidden on phones so only the avatar shows */}
             <div className="hidden flex-col gap-[2px] pl-3 text-left sm:flex">
@@ -143,13 +143,13 @@ export default function Navbar({
               </p>
             </div>
 
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#542452] sm:h-10 sm:w-10">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d85cc] sm:h-10 sm:w-10">
               <User size={20} color="#FFFFFF" strokeWidth={1.8} />
             </div>
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] rounded-xl border border-gray-100 bg-white py-2 shadow-xl">
+            <div className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-xl">
               {/* Name/role shown here on phones, where the pill hides them */}
               <div className="mb-1 border-b border-gray-100 px-4 pb-2 sm:hidden">
                 <p className="truncate text-sm font-bold uppercase text-gray-900">
@@ -166,7 +166,7 @@ export default function Navbar({
                   setProfileOpen(false);
                   onOpenProfile?.();
                 }}
-                className="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50"
+                className="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-[#0d85cc] hover:text-white"
               >
                 <User size={16} />
                 <span>Profile</span>
