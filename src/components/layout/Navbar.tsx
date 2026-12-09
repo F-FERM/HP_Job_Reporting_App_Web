@@ -82,7 +82,7 @@ export default function Navbar({
         <div className="relative" ref={settingsRef}>
           <button
             type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-[#0d85cc] hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-primary hover:text-white"
             onClick={() => {
               setSettingsOpen((p) => !p);
               setProfileOpen(false);
@@ -109,7 +109,7 @@ export default function Navbar({
                         router.push(item.url);
                         setSettingsOpen(false);
                       }}
-                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-gray-700 transition-colors duration-150 hover:bg-[#0d85cc] hover:text-white"
+                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-gray-700 transition-colors duration-150 hover:bg-[#0E54C1] hover:text-white"
                     >
                       <Icon size={20} strokeWidth={1.5} />
                       <span className="whitespace-nowrap text-xs font-medium">
@@ -133,7 +133,7 @@ export default function Navbar({
               setProfileOpen((p) => !p);
               setSettingsOpen(false);
             }}
-            className="flex cursor-pointer items-center gap-2 rounded-full border border-transparent bg-white p-0 transition-all duration-200 hover:border-[#0d85cc] sm:gap-[10px] sm:border-[#E5E5E5] sm:p-[6px] sm:pr-2 sm:shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] sm:hover:shadow-md"
+            className="flex cursor-pointer items-center gap-2 rounded-full border border-transparent bg-white p-0 transition-all duration-200 hover:border-primary sm:gap-[10px] sm:border-[#E5E5E5] sm:p-[6px] sm:pr-2 sm:shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] sm:hover:shadow-md"
           >
             {/* Name + role: hidden on phones so only the avatar shows */}
             <div className="hidden flex-col gap-[2px] pl-3 text-left sm:flex">
@@ -145,7 +145,7 @@ export default function Navbar({
               </p>
             </div>
 
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d85cc] sm:h-10 sm:w-10">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary sm:h-10 sm:w-10">
               <User size={20} color="#FFFFFF" strokeWidth={1.8} />
             </div>
           </button>

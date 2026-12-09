@@ -26,8 +26,8 @@ function SidebarLink({
         showLabel ? "px-3" : "justify-center px-0"
       } ${
         active
-          ? "border-[#0d85cc] bg-[#0d85cc] text-white"
-          : "border-transparent text-gray-700 hover:border-[#0d85cc] hover:bg-[#0d85cc] hover:text-white"
+          ? "border-primary bg-primary text-white"
+          : "border-transparent text-gray-700 hover:border-primary hover:bg-primary hover:text-white"
       }`}
     >
       <Icon size={20} strokeWidth={1.8} className="shrink-0" />
