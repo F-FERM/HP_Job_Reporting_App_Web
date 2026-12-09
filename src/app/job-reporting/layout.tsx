@@ -24,9 +24,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const title = activeItem?.heading ?? activeItem?.title ?? "";
 
   // Replace with your real logout logic
-  const handleLogout = () => {
+const handleLogout = () => {
+    localStorage.removeItem("access_token");
     router.push("/login");
+    setIsProfileModalOpen(false);
   };
+
 
   return (
     <div className="min-h-screen bg-[#F6F8FA] ">

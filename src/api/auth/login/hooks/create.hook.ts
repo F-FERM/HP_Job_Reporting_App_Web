@@ -24,7 +24,7 @@ export const useLogin = () => {
         duration: toastDuration,
       });   
       LocalStorage.setItem("access_token", data.access_token);
-      router.push("/pos/dashboard");
+      router.push("/job-reporting");
     },
     onError: (error: unknown) => {
       const errorData = error as CustomError;

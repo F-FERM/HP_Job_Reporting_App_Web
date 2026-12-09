@@ -1,4 +1,5 @@
 "use client";
+
 import LoginForm from "./LoginForm";
 import LoginImage from "./LoginImage";
 import LoginLogo from "./LoginLogo";
@@ -11,32 +12,31 @@ const Login = () => {
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (token) {
-      router.replace("/user-management/dashboard");
+      router.replace("/job-reporting/customer");
     }
   }, [router]);
 
   return (
-    <div className="min-h-screen flex relative">
-      {/* Logo — fixed top-left corner */}
-      <div className="absolute top-5 left-6 z-10">
-        <LoginLogo />
-      </div>
+    <div className="min-h-dvh flex flex-col lg:flex-row">
+      {/* Left — logo + form (full width on mobile, half on lg+) */}
+      <div className="flex flex-col w-full lg:w-1/2 min-h-dvh bg-white">
+        {/* Logo */}
+        <header className="px-4 sm:px-8 lg:px-10 pt-5 sm:pt-6">
+          <LoginLogo />
+        </header>
 
-      {/* Left — Login Form: full width on mobile, half on lg+ */}
-      <div className="flex-1 lg:w-1/2 flex items-center justify-center bg-white px-4 sm:px-8 py-12 min-h-screen">
-        <div className="flex items-center justify-center w-full h-full">
+        {/* Form */}
+        <main className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 sm:py-12">
           <LoginForm />
-        </div>
+        </main>
       </div>
 
-      {/* Right — Illustration */}
-      <div className="hidden lg:flex lg:w-1/2 items-center justify-center">
+      {/* Right — Illustration (desktop only) */}
+      <div className="hidden lg:flex lg:w-1/2 min-h-dvh">
         <LoginImage />
       </div>
-
-    
     </div>
   );
 };
 
-export default Login;
+export default Login;

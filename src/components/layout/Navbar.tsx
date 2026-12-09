@@ -162,7 +162,7 @@ export default function Navbar({
                 </p>
               </div>
 
-              <button
+              {/* <button
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
@@ -172,7 +172,7 @@ export default function Navbar({
               >
                 <User size={16} />
                 <span>Profile</span>
-              </button>
+              </button> */}
               <button
                 type="button"
                 onClick={() => {

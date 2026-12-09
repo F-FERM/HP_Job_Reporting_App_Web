@@ -9,8 +9,8 @@ const LoginLogo = () => {
         alt="HP Logo"
         width={200}
         height={40}
-        className="object-contain object-left"
-        
+        priority
+        className="object-contain object-left h-auto w-[130px] sm:w-[160px] lg:w-[200px]"
       />
     </div>
   );
