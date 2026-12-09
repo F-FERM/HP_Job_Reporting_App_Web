@@ -28,7 +28,7 @@ export const ListCustomerApi = async (params: GetCategoryRequest) => {
     }
     
     const response = await axiosInstance.get<ListCustomerResponse>(
-      `/customer?${params.toString()}`
+      `/customers?${params.toString()}`
     );
     return response.data;
   } catch (error) {

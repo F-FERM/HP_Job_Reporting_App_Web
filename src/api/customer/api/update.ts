@@ -8,7 +8,7 @@ export const EditCustomerApi = async (
   payload: AddCustomerPayload
 ) => {
   try {
-    const response = await axiosInstance.patch(`/customer/${id}`, payload);
+    const response = await axiosInstance.patch(`/customers/${id}`, payload);
     return response.data;
   } catch (error) {
     if (error instanceof AxiosError) {

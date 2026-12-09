@@ -16,21 +16,14 @@ interface Pagination {
 export interface Customer {
   _id: string;
   isDeleted: boolean;
-  isSynced: boolean;
-  syncedAt: null;
-  createdBy: CreatedBy;
+  createdBy: string;
   name: string;
   phone: string;
-  email: string;
-  address: string;
+  remark: string;
+  companyId: string;
   isActive: boolean;
+  isSystemGenerated: boolean;
   createdAt: string;
   updatedAt: string;
   __v: number;
-}
-
-interface CreatedBy {
-  _id: string;
-  username: string;
-  name: string;
 }

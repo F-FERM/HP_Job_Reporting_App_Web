@@ -6,7 +6,7 @@ import { AxiosError } from "axios";
 export const ListCustomerByIdApi = async (id: string) => {
   try {
     const response = await axiosInstance.get<ListCustomerByIdResponse>(
-      `/customer/${id}`
+      `/customers/${id}`
     );
     return response.data;
   } catch (error) {

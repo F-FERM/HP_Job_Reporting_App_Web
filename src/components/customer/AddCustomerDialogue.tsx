@@ -18,14 +18,16 @@ import { z } from "zod";
 import { ListCustomerByIdApi } from "@/src/api/customer/api/getById";
 import { useAddCustomer } from "@/src/api/customer/hooks/create.hook";
 import { useEditCustomer } from "@/src/api/customer/hooks/update.hook";
+
 import { buildPhone, splitPhone } from "../helpers/SplitPhone";
 import FormInput from "../form/FormInput";
 import FormPhoneNumberInput from "../form/FormPhoneNumberInput";
 import { LoadingButton } from "../ui/LoadinButton";
+import { AddCustomerPayload } from "@/src/interfaces/customer/create.type";
 
 export const DEFAULT_COUNTRY_CODE = "+91";
 
-// `name` and `phone` are required, email/address are optional
+// `name` and `phone` are required, `remark` is optional
 const formSchema = z
   .object({
     name: z
@@ -35,15 +37,7 @@ const formSchema = z
       .max(100, "Name must be at most 100 characters"),
     countryCode: z.string(),
     phone: z.string().min(1, "Mobile number is required"),
-    email: z
-      .string()
-      .optional()
-      .refine(
-        (v) => !v || z.string().email().safeParse(v).success,
-        "Enter a valid email",
-      ),
-    address: z.string().optional(),
-    isActive: z.boolean(),
+    remark: z.string().max(250, "Remark must be at most 250 characters").optional(),
   })
   .superRefine((d, ctx) => {
     if (!d.phone) return;
@@ -69,9 +63,7 @@ const EMPTY: CustomerFormData = {
   name: "",
   countryCode: DEFAULT_COUNTRY_CODE,
   phone: "",
-  email: "",
-  address: "",
-  isActive: true,
+  remark: "",
 };
 
 interface AddCustomerDialogProps {
@@ -107,16 +99,13 @@ export function AddCustomerDialog({
     onOpenChange,
   });
 
-  const isActive = form.watch("isActive");
   const countryCode = form.watch("countryCode");
 
   const handleSubmit = (data: CustomerFormData) => {
-    const payload = {
+    const payload: AddCustomerPayload = {
       name: data.name.trim(),
       phone: buildPhone(data.countryCode, data.phone),
-      email: (data.email ?? "").trim(),
-      address: (data.address ?? "").trim(),
-      isActive: data.isActive,
+      remark: (data.remark ?? "").trim(),
     };
 
     if (isEdit) {
@@ -131,20 +120,22 @@ export function AddCustomerDialog({
     form.reset(EMPTY);
   }
 
-  // Fill the form when editing (data loaded from getById)
+  // Fill the form when editing.
+  // ListCustomerByIdResponse is a flat object, but if your API wrapper
+  // returns { data: {...} } this handles both shapes.
   useEffect(() => {
-    if (open && isEdit && customerData?.data) {
-      const c = customerData.data;
-      const { countryCode, phone } = splitPhone(c.phone ?? "");
-      form.reset({
-        name: c.name,
-        countryCode,
-        phone,
-        email: c.email ?? "",
-        address: c.address ?? "",
-        isActive: c.isActive,
-      });
-    }
+    if (!(open && isEdit && customerData)) return;
+
+    const c = (customerData as any)?.data ?? customerData;
+    if (!c?._id) return;
+
+    const { countryCode, phone } = splitPhone(c.phone ?? "");
+    form.reset({
+      name: c.name ?? "",
+      countryCode,
+      phone,
+      remark: c.remark ?? "",
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isEdit, customerData]);
 
@@ -155,14 +146,13 @@ export function AddCustomerDialog({
         className="
           max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)]
           gap-0 overflow-y-auto rounded-[16px] border-0 bg-[#EFEFEF] p-4 font-poppins
-          sm:w-[calc(100%-3rem)] sm:max-w-[600px] sm:rounded-[20px] sm:p-6
-          md:max-w-[680px]
-          lg:max-w-[760px] lg:p-8
-          xl:max-w-[820px]
+          sm:w-[calc(100%-3rem)] sm:max-w-[440px] sm:rounded-[20px] sm:p-5
+          md:max-w-[480px]
+          lg:max-w-[520px] lg:p-6
         "
       >
         <DialogHeader className="border-b border-[#D5D5D5] pb-3 text-left">
-          <DialogTitle className="text-[14px] font-semibold text-black sm:text-[16px] lg:text-[18px]">
+          <DialogTitle className="text-[14px] font-semibold text-black sm:text-[16px]">
             {isEdit ? "Edit Customer" : "Add New Customer"}
           </DialogTitle>
         </DialogHeader>
@@ -172,59 +162,33 @@ export function AddCustomerDialog({
             onSubmit={form.handleSubmit(handleSubmit)}
             className="mt-4 flex flex-col gap-4"
           >
-            {/* Name + Phone */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInput
-                type="text"
-                label="Customer Full Name"
-                name="name"
-                placeholder="Full Name"
-                value={form.watch("name")}
-                required
-              />
+            <FormInput
+              type="text"
+              label="Customer Full Name"
+              name="name"
+              placeholder="Full Name"
+              value={form.watch("name")}
+              required
+            />
 
-              <FormPhoneNumberInput
-                name="phone"
-                label="Mobile Phone Number"
-                placeholder="Mobile Number"
-                required
-                defaultCountryCode={countryCode}
-                onChange={(_, code) => form.setValue("countryCode", code)}
-              />
-            </div>
+            <FormPhoneNumberInput
+              name="phone"
+              label="Mobile Phone Number"
+              placeholder="Mobile Number"
+              required
+              defaultCountryCode={countryCode}
+              onChange={(_, code) => form.setValue("countryCode", code)}
+            />
 
-            {/* Email + Address */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInput
-                type="text"
-                label="Email"
-                name="email"
-                placeholder="Email address"
-                value={form.watch("email")}
-              />
+            <FormInput
+              type="text"
+              label="Remark"
+              name="remark"
+              placeholder="Add a note (optional)"
+              value={form.watch("remark")}
+            />
 
-              <FormInput
-                type="text"
-                label="Address"
-                name="address"
-                placeholder="Street / Apartment Address"
-                value={form.watch("address")}
-              />
-            </div>
-
-            <div className="rounded-[10px] border border-[#ACACAC] px-3 py-3">
-              <label className="flex cursor-pointer items-center gap-2 text-[14px] text-black">
-                <input
-                  type="checkbox"
-                  checked={isActive}
-                  onChange={(e) => form.setValue("isActive", e.target.checked)}
-                  className="size-4 cursor-pointer accent-black"
-                />
-                Active customer
-              </label>
-            </div>
-
-            <DialogFooter className="mt-2">
+            <DialogFooter className="mt-1">
               <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row sm:justify-end sm:gap-2">
                 <Button
                   type="button"

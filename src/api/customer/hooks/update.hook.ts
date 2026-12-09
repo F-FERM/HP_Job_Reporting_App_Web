@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { EditCustomerApi } from "../api/update";
-import { CustomerFormData } from "@/src/components/customer-dues/AddCustomeDuesDialog";
+import { CustomerFormData } from "@/src/components/customer/AddCustomerDialogue";
+
 
 export const useEditCustomer = ({
   form,
