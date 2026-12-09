@@ -58,7 +58,7 @@ save: [
   "gap-[10px] rounded-[12px] px-4 sm:px-4 md:px-5 cursor-pointer",
   "bg-primary text-white",
   "text-[13px] sm:text-[14px] font-semibold uppercase leading-[100%] tracking-[0%]",
-  "hover:bg-[#A823A2] focus-visible:ring-2 focus-visible:ring-[#F24DEB]/40",
+  "hover:bg-primary/80 focus-visible:ring-2 focus-visible:ring-[#F24DEB]/40",
 ],
         cameraBackup: [
           "font-poppins h-[33px] w-[33px] px-0 sm:w-auto sm:min-w-[148px] sm:px-[10px] gap-[10px] rounded-[25px] py-[5px]",
