@@ -18,33 +18,40 @@ import { z } from "zod";
 import { ListCustomerByIdApi } from "@/src/api/customer/api/getById";
 import { useAddCustomer } from "@/src/api/customer/hooks/create.hook";
 import { useEditCustomer } from "@/src/api/customer/hooks/update.hook";
+import { AddCustomerPayload } from "@/src/interfaces/customer/create.type";
+import { Customer } from "@/src/interfaces/customer/getAll.type";
 
-import { buildPhone, splitPhone } from "../helpers/SplitPhone";
 import FormInput from "../form/FormInput";
 import FormPhoneNumberInput from "../form/FormPhoneNumberInput";
+import { buildPhone, splitPhone } from "../helpers/SplitPhone";
 import { LoadingButton } from "../ui/LoadinButton";
-import { AddCustomerPayload } from "@/src/interfaces/customer/create.type";
 
 export const DEFAULT_COUNTRY_CODE = "+91";
 
-// `name` and `phone` are required, `remark` is optional
+// Only `name` is required. `phone` and `remark` are optional,
+// but a phone number that IS entered must be valid.
 const formSchema = z
   .object({
     name: z
       .string()
       .trim()
+      .min(1, "Customer name is required")
       .min(2, "Name must be at least 2 characters")
       .max(100, "Name must be at most 100 characters"),
     countryCode: z.string(),
-    phone: z.string().min(1, "Mobile number is required"),
-    remark: z.string().max(250, "Remark must be at most 250 characters").optional(),
+    phone: z.string().optional(),
+    remark: z
+      .string()
+      .max(250, "Remark must be at most 250 characters")
+      .optional(),
   })
   .superRefine((d, ctx) => {
-    if (!d.phone) return;
+    const phone = d.phone ?? "";
+    if (!phone) return; // optional: empty is fine
     const valid =
       d.countryCode === "+91"
-        ? d.phone.length === 10
-        : d.phone.length >= 6 && d.phone.length <= 15;
+        ? phone.length === 10
+        : phone.length >= 6 && phone.length <= 15;
     if (!valid) {
       ctx.addIssue({
         code: "custom",
@@ -71,20 +78,34 @@ interface AddCustomerDialogProps {
   onOpenChange: (open: boolean) => void;
   isEdit?: boolean;
   customerId?: string;
+  /** Optional: the customer from the list, so the form fills instantly */
+  customer?: Customer | null;
 }
+
+// Turn a saved customer into form values (handles empty phone)
+const toFormValues = (c: Partial<Customer>): CustomerFormData => {
+  const parts = c.phone ? splitPhone(c.phone) : null;
+  return {
+    name: c.name ?? "",
+    countryCode: parts?.countryCode || DEFAULT_COUNTRY_CODE,
+    phone: parts?.phone ?? "",
+    remark: c.remark ?? "",
+  };
+};
 
 export function AddCustomerDialog({
   open,
   onOpenChange,
   isEdit = false,
   customerId,
+  customer,
 }: AddCustomerDialogProps) {
   const form = useForm<CustomerFormData>({
     resolver: zodResolver(formSchema),
     defaultValues: EMPTY,
   });
 
-  const { data: customerData } = useQuery({
+  const { data: customerData, isFetching } = useQuery({
     queryKey: ["customerById", customerId],
     queryFn: () => ListCustomerByIdApi(String(customerId)),
     enabled: open && isEdit && !!customerId,
@@ -100,11 +121,15 @@ export function AddCustomerDialog({
   });
 
   const countryCode = form.watch("countryCode");
+  const saving = isEdit ? EditPending : isPending;
 
   const handleSubmit = (data: CustomerFormData) => {
+    const phone = (data.phone ?? "").trim();
+
+    // Payload structure unchanged: { name, phone, remark }
     const payload: AddCustomerPayload = {
       name: data.name.trim(),
-      phone: buildPhone(data.countryCode, data.phone),
+      phone: phone ? buildPhone(data.countryCode, phone) : "",
       remark: (data.remark ?? "").trim(),
     };
 
@@ -116,28 +141,27 @@ export function AddCustomerDialog({
   };
 
   function onclose(value: boolean) {
+    if (!value && saving) return; // don't close mid-save
     onOpenChange(value);
-    form.reset(EMPTY);
+    if (!value) form.reset(EMPTY);
   }
 
-  // Fill the form when editing.
-  // ListCustomerByIdResponse is a flat object, but if your API wrapper
-  // returns { data: {...} } this handles both shapes.
+  // Edit: fill instantly from the list item, then refresh from the API
   useEffect(() => {
-    if (!(open && isEdit && customerData)) return;
-
-    const c = (customerData as any)?.data ?? customerData;
-    if (!c?._id) return;
-
-    const { countryCode, phone } = splitPhone(c.phone ?? "");
-    form.reset({
-      name: c.name ?? "",
-      countryCode,
-      phone,
-      remark: c.remark ?? "",
-    });
+    if (!(open && isEdit)) return;
+    const fetched = (customerData as any)?.data ?? customerData;
+    const source = fetched?._id ? fetched : customer;
+    if (source?._id) form.reset(toFormValues(source));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isEdit, customerData]);
+  }, [open, isEdit, customerData, customer]);
+
+  // Add: always start empty
+  useEffect(() => {
+    if (open && !isEdit) form.reset(EMPTY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isEdit]);
+
+  const waitingForData = isEdit && !customer && isFetching && !customerData;
 
   return (
     <Dialog open={open} onOpenChange={onclose}>
@@ -145,10 +169,8 @@ export function AddCustomerDialog({
         aria-describedby={undefined}
         className="
           max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)]
-          gap-0 overflow-y-auto rounded-[16px] border-0 bg-[#EFEFEF] p-4 font-poppins
-          sm:w-[calc(100%-3rem)] sm:max-w-[440px] sm:rounded-[20px] sm:p-5
-          md:max-w-[480px]
-          lg:max-w-[520px] lg:p-6
+          gap-0 overflow-y-auto overscroll-contain rounded-[16px] border-0 bg-[#EFEFEF] p-4 font-poppins
+          sm:w-[calc(100%-3rem)] sm:max-w-[472px] sm:rounded-[20px] sm:p-6
         "
       >
         <DialogHeader className="border-b border-[#D5D5D5] pb-3 text-left">
@@ -157,59 +179,77 @@ export function AddCustomerDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="mt-4 flex flex-col gap-4"
-          >
-            <FormInput
-              type="text"
-              label="Customer Full Name"
-              name="name"
-              placeholder="Full Name"
-              value={form.watch("name")}
-              required
-            />
-
-            <FormPhoneNumberInput
-              name="phone"
-              label="Mobile Phone Number"
-              placeholder="Mobile Number"
-              required
-              defaultCountryCode={countryCode}
-              onChange={(_, code) => form.setValue("countryCode", code)}
-            />
-
-            <FormInput
-              type="text"
-              label="Remark"
-              name="remark"
-              placeholder="Add a note (optional)"
-              value={form.watch("remark")}
-            />
-
-            <DialogFooter className="mt-1">
-              <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row sm:justify-end sm:gap-2">
-                <Button
-                  type="button"
-                  variant="cancel"
-                  className="w-full sm:w-auto"
-                  onClick={() => onclose(false)}
-                >
-                  Cancel
-                </Button>
-                <LoadingButton
-                  type="submit"
-                  variant="save"
-                  className="w-full sm:w-auto"
-                  loading={isEdit ? EditPending : isPending}
-                >
-                  {isEdit ? "Update Customer" : "Save Customer"}
-                </LoadingButton>
+        {waitingForData ? (
+          <div className="mt-4 flex flex-col gap-4" aria-busy="true">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex flex-col gap-[10px]">
+                <div className="h-3 w-28 animate-pulse rounded bg-[#D9D9D9]" />
+                <div className="h-9 w-full animate-pulse rounded-md bg-[#D9D9D9]" />
               </div>
-            </DialogFooter>
-          </form>
-        </Form>
+            ))}
+          </div>
+        ) : (
+          <Form {...form}>
+            <form
+              onSubmit={form.handleSubmit(handleSubmit)}
+              className="mt-4 flex flex-col gap-4"
+              noValidate
+            >
+              <FormInput
+                type="text"
+                label="Customer Full Name"
+                name="name"
+                placeholder="Full Name"
+                value={form.watch("name")}
+                required
+              />
+
+              <FormPhoneNumberInput
+                name="phone"
+                label="Mobile Phone Number"
+                placeholder="Mobile Number"
+                optional
+                defaultCountryCode={countryCode}
+                onChange={(_, code) =>
+                  form.setValue("countryCode", code, {
+                    shouldValidate: !!form.getValues("phone"),
+                  })
+                }
+              />
+
+              <FormInput
+                type="text"
+                label="Remark"
+                name="remark"
+                placeholder="Add a note"
+                optional
+                value={form.watch("remark")}
+              />
+
+              <DialogFooter className="mt-2">
+                <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row sm:justify-end sm:gap-2">
+                  <Button
+                    type="button"
+                    variant="cancel"
+                    className="w-full sm:w-auto"
+                    disabled={saving}
+                    onClick={() => onclose(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <LoadingButton
+                    type="submit"
+                    variant="save"
+                    className="w-full sm:w-auto"
+                    loading={saving}
+                  >
+                    {isEdit ? "Update Customer" : "Save Customer"}
+                  </LoadingButton>
+                </div>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
       </DialogContent>
     </Dialog>
   );

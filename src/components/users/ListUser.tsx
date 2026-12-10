@@ -26,7 +26,7 @@ import { AddUserDialog } from "./AddUserDialogue";
 import UserCardSkeleton from "./UserSkeletonLoading";
 import { ListUserApi } from "@/src/api/users/api/getAll";
 import { useDeleteUser } from "@/src/api/users/hooks/delete.hook";
-
+import customerIcon from "../../../public/logo/logo.png"
 const STATUS_STYLE = {
   active: "bg-[#B0F5973D] text-[#0EA300] border-[#0EA300]",
   inactive: "bg-[#FEE2E240] text-[#DC2626] border-[#FCA5A5]",
@@ -85,7 +85,7 @@ function UserPage() {
       <PageHeader
         title="User Management"
         subtitle="Manage your users, their roles and status."
-        icon={""}
+        icon={customerIcon}
         actions={[
           {
             label: "Add New User",

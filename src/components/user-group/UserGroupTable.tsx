@@ -1,75 +1,61 @@
 "use client";
 
-
-import { Pencil, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { AlignLeft, CalendarDays, Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-
 import { Button } from "../ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../ui/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import UserGroupTableSkeleton from "./UserGroupSkeletonLoading";
 import { Privilege } from "@/src/interfaces/privilege/getAll.type";
 import { useDeletePrivilege } from "@/src/api/privilege/hooks/delete.hook";
-import { formatDate } from "../helpers/FormatDate";
 import { ConfirmationDialog } from "../common/ConfirmationDialogue";
-import { PaginationComponent } from "../common/PaginationComponent";
 
+// One place for every user-group URL
+export const USER_GROUP_ROUTE = "/job-reporting/settings/user-group";
 
 interface UserGroupTableProps {
   data: Privilege[];
   currentPage: number;
-  setCurrentPage: (page: number) => void;
   itemsPerPage: number;
-  setItemsPerPage: (size: number) => void;
-  totalItems: number;
   isLoading?: boolean;
   onRowClick?: (group: Privilege) => void;
 }
 
-const thClass =
-  "py-2 px-3 text-[13px] lg:text-[14px] font-medium text-[#8E8E8E] uppercase tracking-wider whitespace-nowrap";
+const TYPE_STYLE = {
+  system: "bg-[#EDE7F640] text-[#6D28D9] border-[#C4B5FD]",
+  custom: "bg-[#BFBFBF40] text-[#585858] border-[#ACACAC]",
+};
 
-// ── Small pieces ───────────────────────────────────────────────────────
-const SystemBadge = ({ isSystem }: { isSystem: boolean }) => (
-  <span
-    className={`inline-flex shrink-0 items-center px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide ${
-      isSystem ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-600"
-    }`}
-  >
-    {isSystem ? "System" : "Custom"}
-  </span>
-);
+const formatDateIN = (d?: string) =>
+  d ? new Date(d).toLocaleDateString("en-IN") : "-";
 
-const RoleChips = ({ roles, max = 3 }: { roles?: string[]; max?: number }) => {
-  if (!roles?.length) return <span>-</span>;
-  const shown = roles.slice(0, max);
-  const extra = roles.length - shown.length;
+// Modules the group can access (any permission switched on)
+const accessibleModules = (group: Privilege) =>
+  (group.modulePermissions ?? [])
+    .filter((p) => p.canCreate || p.canRead || p.canUpdate || p.canDelete)
+    .map((p) => p.moduleId?.label || p.moduleId?.identity)
+    .filter(Boolean) as string[];
+
+const ModuleChips = ({ modules, max = 3 }: { modules: string[]; max?: number }) => {
+  if (!modules.length) return <span>No access</span>;
+  const shown = modules.slice(0, max);
+  const extra = modules.length - shown.length;
   return (
-    <div className="flex flex-wrap gap-1">
-      {shown.map((r) => (
+    <div className="flex min-w-0 flex-wrap gap-1">
+      {shown.map((m) => (
         <span
-          key={r}
-          className="max-w-[140px] truncate px-2 py-0.5 rounded-full bg-gray-100 text-[13px] text-gray-700"
-          title={r}
+          key={m}
+          title={m}
+          className="max-w-[140px] truncate rounded-full border border-[#ACACAC] bg-white px-2 py-[2px] text-[11px] leading-[1.3] text-[#585858]"
         >
-          {r}
+          {m}
         </span>
       ))}
       {extra > 0 && (
-        <span className="px-2 py-0.5 rounded-full bg-gray-100 text-[13px] text-gray-500">
+        <span
+          title={modules.slice(max).join(", ")}
+          className="rounded-full border border-[#ACACAC] bg-white px-2 py-[2px] text-[11px] leading-[1.3] text-[#848484]"
+        >
           +{extra}
         </span>
       )}
@@ -77,248 +63,168 @@ const RoleChips = ({ roles, max = 3 }: { roles?: string[]; max?: number }) => {
   );
 };
 
-// ── Main Component ─────────────────────────────────────────────────────
 const UserGroupTable = ({
   data,
   currentPage,
-  setCurrentPage,
   itemsPerPage,
-  setItemsPerPage,
-  totalItems,
   isLoading,
   onRowClick,
 }: UserGroupTableProps) => {
-  
-  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
-  const [groupToDelete, setGroupToDelete] = useState<{
-    id: string;
-    name: string;
-  } | null>(null);
-
+  const router = useRouter();
+  const [groupToDelete, setGroupToDelete] = useState<Privilege | null>(null);
   const { mutate: DeleteUserGroup, isPending } = useDeletePrivilege();
-
-  const openDeleteDialog = (id: string, name: string) => {
-    setGroupToDelete({ id, name });
-    setIsConfirmDialogOpen(true);
-  };
 
   const handleConfirmDelete = () => {
     if (!groupToDelete) return;
     DeleteUserGroup(
-      { id: groupToDelete.id, privilegeName: groupToDelete.name },
-      {
-        onSuccess: () => {
-          setIsConfirmDialogOpen(false);
-          setGroupToDelete(null);
-        },
-      },
+      { id: groupToDelete._id, privilegeName: groupToDelete.name },
+      { onSuccess: () => setGroupToDelete(null) },
     );
   };
 
-  const handleConfirmDialogClose = () => {
-    setIsConfirmDialogOpen(false);
-    setGroupToDelete(null);
+  const handleConfirmDialogClose = (open: boolean) => {
+    if (!open && !isPending) setGroupToDelete(null);
   };
 
-  const handleItemsPerPageChange = (items: number) => {
-    setItemsPerPage(items);
-    setCurrentPage(1);
-  };
+  if (isLoading) return <UserGroupTableSkeleton />;
 
-  // Edit / Delete buttons (shared by table + mobile cards)
-  const renderActions = (group: Privilege) => (
-    <div
-      className="flex items-center gap-1"
-      onClick={(e) => e.stopPropagation()}
-    >
-    
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger >
-              <Button  variant="editicon" size="icon">
-                <Link
-                  href={`/user-management/settings/user-group/edit/${group._id}`}
-                  aria-label="Edit"
-                >
-                  <Pencil className="h-4 w-4 text-primary" />
-                </Link>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>Edit</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-    
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger >
-              <Button
-                variant="deleteicon"
-                size="icon"
-                aria-label="Delete"
-                onClick={() => openDeleteDialog(group._id, group.name)}
-              >
-                <Trash2 size={16} className="sm:w-5 sm:h-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Delete</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-  
-    </div>
-  );
-
-  const renderBody = () => {
-    if (isLoading) return <UserGroupTableSkeleton />;
-
-
-    if (data.length === 0) {
-      return (
-        <p className="py-10 px-4 text-center text-sm text-gray-400">
-          No user groups found.
-        </p>
-      );
-    }
-
+  if (data.length === 0) {
     return (
-      <>
-        {/* ── TABLE (md and above) ── */}
-        <div
-          className="hidden md:block w-full overflow-x-auto"
-          style={{ WebkitOverflowScrolling: "touch" }}
-        >
-          <Table style={{ minWidth: "720px" }} className="w-full">
-            <TableHeader>
-              <TableRow>
-                <TableHead className={thClass}>NO.</TableHead>
-                <TableHead className={thClass}>NAME</TableHead>
-                <TableHead className={thClass}>ROLES</TableHead>
-                <TableHead className={thClass}>CREATED AT</TableHead>
-                <TableHead className={thClass}>UPDATED AT</TableHead>
-                <TableHead className="py-2 px-3" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((group, index) => (
-                <TableRow
-                  key={group._id}
-                  className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                    onRowClick ? "cursor-pointer" : ""
-                  }`}
-                  onClick={() => onRowClick?.(group)}
-                >
-                  <TableCell className="py-3 px-3 text-[15px] lg:text-[16px] text-gray-800 align-middle">
-                    {(currentPage - 1) * itemsPerPage + index + 1}
-                  </TableCell>
-                  <TableCell className="py-3 px-3 align-middle">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[15px] lg:text-[16px] font-semibold text-gray-800">
-                        {group.name ?? "-"}
-                      </span>
-                      <SystemBadge isSystem={group.isSystemGenerated} />
-                    </div>
-                    {group.description && (
-                      <p className="text-[13px] text-gray-500 mt-0.5 line-clamp-1">
-                        {group.description}
-                      </p>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-3 px-3 text-gray-800 align-middle">
-                    <RoleChips roles={group.roles} />
-                  </TableCell>
-                  <TableCell className="py-3 px-3 align-middle text-[15px] lg:text-[16px] text-gray-800 whitespace-nowrap">
-                    {formatDate(group.createdAt)}
-                  </TableCell>
-                  <TableCell className="py-3 px-3 align-middle text-[15px] lg:text-[16px] text-gray-800 whitespace-nowrap">
-                    {formatDate(group.updatedAt)}
-                  </TableCell>
-                  <TableCell className="py-3 px-3 align-middle">
-                    {renderActions(group)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* ── CARDS (below md) ── */}
-        <div className="md:hidden divide-y divide-gray-100">
-          {data.map((group, index) => (
-            <div
-              key={group._id}
-              onClick={() => onRowClick?.(group)}
-              className={`px-4 py-3 active:bg-gray-50 ${
-                onRowClick ? "cursor-pointer" : ""
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12px] text-gray-400">
-                    #{(currentPage - 1) * itemsPerPage + index + 1}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[16px] font-semibold text-gray-800 break-words min-w-0">
-                      {group.name ?? "-"}
-                    </p>
-                    <SystemBadge isSystem={group.isSystemGenerated} />
-                  </div>
-                  {group.description && (
-                    <p className="text-[13px] text-gray-500 mt-0.5 line-clamp-2">
-                      {group.description}
-                    </p>
-                  )}
-                </div>
-                <div className="shrink-0">{renderActions(group)}</div>
-              </div>
-
-              <div className="mt-2">
-                <RoleChips roles={group.roles} max={4} />
-              </div>
-
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
-                <div>
-                  <p className="text-[#8E8E8E] uppercase">Created</p>
-                  <p className="text-gray-800">{formatDate(group.createdAt)}</p>
-                </div>
-                <div>
-                  <p className="text-[#8E8E8E] uppercase">Updated</p>
-                  <p className="text-gray-800">{formatDate(group.updatedAt)}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </>
+      <div className="rounded-[10px] bg-[#EFEFEF] py-12 text-center font-poppins text-[12px] text-[#848484]">
+        No user groups found
+      </div>
     );
-  };
+  }
 
   return (
-    <div className="w-full">
-      {renderBody()}
+    <>
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {data.map((group, index) => {
+          const modules = accessibleModules(group);
+          const number = (currentPage - 1) * itemsPerPage + index + 1;
 
-      <div className="border-t border-gray-200 bg-gray-50 overflow-x-auto">
-        <PaginationComponent
-          currentPage={currentPage}
-          totalItems={totalItems}
-          pageSizeOptions={[5, 10, 20, 50]}
-          showItemsInfo={true}
-          itemsPerPage={itemsPerPage}
-          onPageChange={setCurrentPage}
-          onItemsPerPageChange={handleItemsPerPageChange}
-        />
-      </div>
+          return (
+            <article
+              key={group._id}
+              role={onRowClick ? "button" : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              onClick={() => onRowClick?.(group)}
+              onKeyDown={(e) => {
+                if (onRowClick && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  onRowClick(group);
+                }
+              }}
+              className={`flex min-h-[150px] min-w-0 flex-col gap-[6px] rounded-[10px] border border-[#A8A8A8] bg-[#EFEFEF] pb-[13px] pl-[15px] pr-[14px] pt-[14px] font-poppins transition-colors ${
+                onRowClick
+                  ? "cursor-pointer hover:border-[#585858] focus-visible:border-[#585858] focus-visible:outline-none"
+                  : ""
+              }`}
+            >
+              {/* Top: number + type, name, actions */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-col gap-[5px]">
+                  <div className="flex flex-wrap items-center gap-[6px]">
+                    <span className="inline-flex h-[13px] w-fit items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
+                      #{number}
+                    </span>
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-[1px] text-[10px] font-medium leading-none ${
+                        group.isSystemGenerated ? TYPE_STYLE.system : TYPE_STYLE.custom
+                      }`}
+                    >
+                      {group.isSystemGenerated ? "System" : "Custom"}
+                    </span>
+                  </div>
+                  <h3
+                    className="truncate text-[14px] font-semibold leading-[1.3] text-black"
+                    title={group.name}
+                  >
+                    {group.name || "-"}
+                  </h3>
+                </div>
 
-     
-       <ConfirmationDialog
-              open={isConfirmDialogOpen}
-              onOpenChange={handleConfirmDialogClose}
-              onConfirm={handleConfirmDelete}
-              message={`Are you sure you want to delete customer "${groupToDelete?.name}"?`}
-              isPending={isPending}
-            />
-    </div>
+                {/* System groups can't be edited or deleted */}
+                {!group.isSystemGenerated && (
+                  <div
+                    className="flex shrink-0 items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            type="button"
+                            aria-label="Edit"
+                            variant="editicon"
+                            onClick={() =>
+                              router.push(`${USER_GROUP_ROUTE}/edit/${group._id}`)
+                            }
+                          >
+                            <Pencil className="size-4 text-primary" />
+                          </Button>
+                        }
+                      />
+                      <TooltipContent>Edit</TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            type="button"
+                            aria-label="Delete"
+                            variant="deleteicon"
+                            onClick={() => setGroupToDelete(group)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        }
+                      />
+                      <TooltipContent>Delete</TooltipContent>
+                    </Tooltip>
+                  </div>
+                )}
+              </div>
+
+              {/* Details */}
+              <ul className="flex flex-col gap-[6px] border-t border-[#BDBDBD] pt-[6px] text-[12px] leading-[1.3] text-[#6B6B6B]">
+                <li className="flex items-start gap-2">
+                  <AlignLeft className="mt-[1px] size-[13px] shrink-0" />
+                  <span className="line-clamp-2 break-words" title={group.description}>
+                    {group.description || "-"}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="mt-[2px] size-[13px] shrink-0" />
+                  <ModuleChips modules={modules} />
+                </li>
+              </ul>
+
+              {/* Footer */}
+              <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#BDBDBD] pt-[6px]">
+                <p className="text-[11px] uppercase leading-[1.3] text-[#848484]">
+                  Created On
+                </p>
+                <p className="flex items-center gap-1 text-[12px] font-medium text-black">
+                  <CalendarDays className="size-[13px] shrink-0 text-[#848484]" />
+                  {formatDateIN(group.createdAt)}
+                </p>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      <ConfirmationDialog
+        open={!!groupToDelete}
+        onOpenChange={handleConfirmDialogClose}
+        onConfirm={handleConfirmDelete}
+        message={`Are you sure you want to delete user group "${groupToDelete?.name}"?`}
+        isPending={isPending}
+      />
+    </>
   );
 };
 

@@ -1,7 +1,7 @@
 export interface ListLocationResponse {
   success: boolean;
   message: string;
-  data: Datum[];
+  data: Location[];
   pagination: Pagination;
   statusCode: number;
 }
@@ -13,7 +13,7 @@ interface Pagination {
   totalPages: number;
 }
 
-interface Datum {
+export interface Location {
   _id: string;
   isDeleted: boolean;
   createdBy: string;

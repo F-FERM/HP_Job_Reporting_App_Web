@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, KeyboardEvent } from "react";
+import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "../ui/button";
 import UserGroupNameInput from "../form/UserGroupFormInput";
+import { USER_GROUP_ROUTE } from "./UserGroupTable";
 
 import { ListModulesApi } from "@/src/api/modules/api/getAll";
 import { ListPrivilegesByIdApi } from "@/src/api/privilege/api/getById";
@@ -29,7 +29,10 @@ interface AddUserGroupProps {
   groupId?: string;
 }
 
-const LIST_ROUTE = "/job-reporting/settings/user-group";
+const LIST_ROUTE = USER_GROUP_ROUTE;
+
+// Every group is saved with this role
+const DEFAULT_ROLES = ["user"];
 
 const PERM_KEYS: PermKey[] = ["create", "view", "edit", "delete"];
 const COLUMN_LABELS: Record<PermKey, string> = {
@@ -84,7 +87,7 @@ const Toggle = ({
     aria-label={label}
     disabled={disabled}
     onClick={onChange}
-    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 before:absolute before:-inset-2 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-30 disabled:cursor-not-allowed ${
+    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 before:absolute before:-inset-2 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-30 ${
       checked ? "bg-primary" : "bg-gray-300"
     }`}
   >
@@ -107,9 +110,10 @@ const FullAccessButton = ({
   <button
     type="button"
     onClick={onClick}
-    className={`px-2.5 py-1.5 rounded text-[12px] lg:text-[13px] font-normal transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+    aria-pressed={active}
+    className={`shrink-0 cursor-pointer whitespace-nowrap rounded px-2.5 py-1.5 text-[12px] font-normal transition-colors lg:text-[13px] ${
       active
-        ? "bg-[#EAE4EA] text-[#5C5C5C] hover:bg-gray-200"
+        ? "bg-[#c4d5df] text-[#5C5C5C] hover:bg-gray-200"
         : "bg-gray-100 text-gray-400 hover:bg-gray-200"
     }`}
   >
@@ -117,66 +121,46 @@ const FullAccessButton = ({
   </button>
 );
 
-// ── Roles chip input ───────────────────────────────────────────────────
-const RolesInput = ({
-  roles,
-  onChange,
-}: {
-  roles: string[];
-  onChange: (next: string[]) => void;
-}) => {
-  const [text, setText] = useState("");
-
-  const addRole = (raw: string) => {
-    const value = raw.trim().replace(/,$/, "").trim();
-    if (!value) return;
-    if (roles.some((r) => r.toLowerCase() === value.toLowerCase())) {
-      setText("");
-      return;
-    }
-    onChange([...roles, value]);
-    setText("");
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      addRole(text);
-    } else if (e.key === "Backspace" && !text && roles.length) {
-      onChange(roles.slice(0, -1));
-    }
-  };
-
+// ── Loading skeleton ───────────────────────────────────────────────────
+export function UserGroupSkeleton() {
+  const bar = "animate-pulse rounded bg-gray-200";
   return (
-    <div className="min-h-[46px] w-full flex flex-wrap items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-md bg-white focus-within:ring-2 focus-within:ring-primary/20">
-      {roles.map((role) => (
-        <span
-          key={role}
-          className="inline-flex max-w-full items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-full bg-gray-100 text-[13px] text-gray-700"
-        >
-          <span className="truncate">{role}</span>
-          <button
-            type="button"
-            aria-label={`Remove ${role}`}
-            onClick={() => onChange(roles.filter((r) => r !== role))}
-            className="p-1 rounded-full hover:bg-gray-200 cursor-pointer"
-          >
-            <X size={12} />
-          </button>
-        </span>
-      ))}
-      <input
-        type="text"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={handleKeyDown}
-        onBlur={() => addRole(text)}
-        placeholder={roles.length ? "Add another..." : "Type a role and press Enter"}
-        className="flex-1 min-w-[120px] h-8 text-sm bg-transparent outline-none placeholder:text-[#4D4D4D]"
-      />
+    <div className="min-h-screen p-1">
+      <div className="mb-4 sm:mb-6">
+        <div className={`mb-2 h-6 w-36 sm:h-7 sm:w-48 ${bar}`} />
+        <div className={`h-4 w-24 sm:h-5 sm:w-32 ${bar}`} />
+      </div>
+      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-7 lg:p-9">
+        <div className={`mb-4 h-6 w-32 ${bar}`} />
+        <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className={`h-[46px] ${bar}`} />
+          <div className={`h-[46px] ${bar}`} />
+        </div>
+        <div className={`mb-5 h-[46px] ${bar}`} />
+        <div className="overflow-hidden rounded-lg border border-gray-200">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between gap-4 border-b border-gray-100 px-4 py-4 last:border-b-0"
+            >
+              <div className={`h-4 w-28 sm:w-44 ${bar}`} />
+              <div className="hidden gap-10 lg:flex">
+                {[1, 2, 3, 4].map((t) => (
+                  <div key={t} className={`h-5 w-9 rounded-full ${bar}`} />
+                ))}
+              </div>
+              <div className={`h-7 w-20 shrink-0 ${bar}`} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <div className={`h-9 w-full sm:w-20 ${bar}`} />
+          <div className={`h-9 w-full sm:w-24 ${bar}`} />
+        </div>
+      </div>
     </div>
   );
-};
+}
 
 // ── Main Component ─────────────────────────────────────────────────────
 const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
@@ -191,7 +175,6 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
 
   const [groupName, setGroupName] = useState("");
   const [description, setDescription] = useState("");
-  const [roles, setRoles] = useState<string[]>([]);
   const [rows, setRows] = useState<ModuleRow[]>([]);
   const [ready, setReady] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -203,7 +186,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
 
   const isAdminAccess = rows.length > 0 && rows.every(isRowFull);
 
-  // ── Fetch modules (data is a plain Modules[]) ──
+  // ── Fetch modules ──
   const {
     data: modulesData,
     isError: modulesError,
@@ -234,44 +217,43 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
   const existingGroup: any = (existingRes as any)?.data ?? existingRes;
 
   // ── Initialise the form ONCE (modules + saved permissions) ──
-  // Doing it once means a background refetch can never wipe unsaved edits.
   useEffect(() => {
     if (ready) return;
 
     const modules = modulesData?.data;
     if (!Array.isArray(modules)) return;
 
-    // In edit mode wait for fresh group data (not a stale cached copy)
     if (isEdit && (!existingGroup || groupFetching)) return;
 
     const saved: any[] = (isEdit && existingGroup?.modulePermissions) || [];
 
-    const next: ModuleRow[] = modules.map((module) => {
-      const match = saved.find((p) => {
-        const savedId =
-          typeof p.moduleId === "object" ? p.moduleId?._id : p.moduleId;
-        return String(savedId) === String(module._id);
-      });
+    const next: ModuleRow[] = modules
+      .filter((m) => m.isActive !== false && !m.isDeleted)
+      .map((module) => {
+        const match = saved.find((p) => {
+          const savedId =
+            typeof p.moduleId === "object" ? p.moduleId?._id : p.moduleId;
+          return String(savedId) === String(module._id);
+        });
 
-      return {
-        id: module._id,
-        label: module.label || module.identity,
-        identity: module.identity,
-        permissions: {
-          create: match?.canCreate ?? false,
-          view: match?.canRead ?? false,
-          edit: match?.canUpdate ?? false,
-          delete: match?.canDelete ?? false,
-        },
-      };
-    });
+        return {
+          id: module._id,
+          label: module.label || module.identity,
+          identity: module.identity,
+          permissions: {
+            create: match?.canCreate ?? false,
+            view: match?.canRead ?? false,
+            edit: match?.canUpdate ?? false,
+            delete: match?.canDelete ?? false,
+          },
+        };
+      });
 
     setRows(next);
 
     if (isEdit && existingGroup) {
       setGroupName(existingGroup.name ?? "");
       setDescription(existingGroup.description ?? "");
-      setRoles(existingGroup.roles ?? []);
     }
 
     setReady(true);
@@ -350,7 +332,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
     const payload: AddPrivilegePayload = {
       name: groupName.trim(),
       description: description.trim(),
-      roles,
+      roles: DEFAULT_ROLES,
       modulePermissions: rows
         .filter((r) => Object.values(r.permissions).some(Boolean))
         .map((r) => ({
@@ -371,7 +353,6 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
       onError: () => setCurrentAction(null),
     };
 
-  
     if (isEdit && groupId)
       updateMutation.mutate({ id: groupId, value: payload }, options);
     else addMutation.mutate(payload, options);
@@ -382,57 +363,18 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
 
   // ── Loading skeleton ──
   if (isPageLoading) {
-    const bar = "bg-gray-200 rounded animate-pulse";
-    return (
-      <div className="min-h-screen p-1">
-        <div className="mb-4 sm:mb-6">
-          <div className={`h-6 sm:h-7 w-36 sm:w-48 mb-2 ${bar}`} />
-          <div className={`h-4 sm:h-5 w-24 sm:w-32 ${bar}`} />
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-7 lg:p-9">
-          <div className={`h-6 w-32 mb-4 ${bar}`} />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-            <div className={`h-[46px] ${bar}`} />
-            <div className={`h-[46px] ${bar}`} />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
-            <div className={`h-[46px] ${bar}`} />
-            <div className={`h-[46px] ${bar}`} />
-          </div>
-          <div className="border border-gray-200 rounded-lg overflow-hidden">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between gap-4 px-4 py-4 border-b border-gray-100 last:border-b-0"
-              >
-                <div className={`h-4 w-28 sm:w-44 ${bar}`} />
-                <div className="hidden lg:flex gap-10">
-                  {[1, 2, 3, 4].map((t) => (
-                    <div key={t} className={`h-5 w-9 rounded-full ${bar}`} />
-                  ))}
-                </div>
-                <div className={`h-7 w-20 shrink-0 ${bar}`} />
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-5">
-            <div className={`h-9 w-full sm:w-20 ${bar}`} />
-            <div className={`h-9 w-full sm:w-24 ${bar}`} />
-          </div>
-        </div>
-      </div>
-    );
+    return <UserGroupSkeleton />;
   }
 
   // ── Load error ──
   if (loadError && !ready) {
     return (
       <div className="min-h-screen p-1">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-9 text-center">
-          <p className="text-[15px] text-gray-700 mb-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-6 text-center shadow-sm sm:p-9">
+          <p className="mb-4 text-[15px] text-gray-700">
             Something went wrong while loading this page.
           </p>
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-center gap-3">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
             <Button
               type="button"
               variant="cancel"
@@ -462,24 +404,24 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
     <div className="min-h-screen p-1">
       {/* Page Header */}
       <div className="mb-4 sm:mb-6">
-        <h1 className="text-[20px] sm:text-[22px] font-medium text-[#000000]">
+        <h1 className="text-[20px] font-medium text-[#000000] sm:text-[22px]">
           {isEdit ? "Edit User Group" : "Add User Group"}
         </h1>
         {breadcrumb && (
-          <p className="text-[14px] sm:text-[16px] font-normal mt-0.5 text-[#000000] break-words">
+          <p className="mt-0.5 break-words text-[14px] font-normal text-[#000000] sm:text-[16px]">
             {breadcrumb}
           </p>
         )}
       </div>
 
       {/* Card */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden p-4 sm:p-7 lg:p-9">
-        <h2 className="text-[18px] sm:text-[20px] font-medium text-[#000000] mb-4">
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-7 lg:p-9">
+        <h2 className="mb-4 text-[18px] font-medium text-[#000000] sm:text-[20px]">
           User Group
         </h2>
 
         {/* Name + Admin Access */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
             <UserGroupNameInput
               value={groupName}
@@ -493,22 +435,22 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
               containerClassName="flex-1"
             />
             {errors.groupName && (
-              <p className="text-red-500 text-[13px] mt-0.5">{errors.groupName}</p>
+              <p className="mt-0.5 text-[13px] text-red-500">{errors.groupName}</p>
             )}
           </div>
 
           <Button
             type="button"
-            variant={isAdminAccess ? "cancel" : "create"}
+            variant={isAdminAccess ? "create" : "create"}
             onClick={handleAdminAccess}
-            className="h-[46px] w-full px-4 rounded-md"
+            className="h-[46px] w-full rounded-md px-4"
           >
             {isAdminAccess ? "Remove Admin Access" : "Admin Access"}
           </Button>
         </div>
 
-        {/* Description + Roles */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+        {/* Description (full width) */}
+        <div className="mb-5">
           <input
             type="text"
             value={description}
@@ -517,32 +459,26 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
               setDescription(e.target.value);
             }}
             placeholder="Description"
-            className="w-full h-[46px] px-3 text-sm border border-gray-200 rounded-md bg-white placeholder:text-[#4D4D4D] focus:outline-none focus:ring-2 focus:ring-primary/20"
-          />
-          <RolesInput
-            roles={roles}
-            onChange={(next) => {
-              setIsDirty(true);
-              setRoles(next);
-            }}
+            aria-label="Description"
+            className="h-[46px] w-full rounded-md border border-gray-200 bg-white px-3 text-base placeholder:text-[#4D4D4D] focus:outline-none focus:ring-2 focus:ring-primary/20 sm:text-sm"
           />
         </div>
 
         {errors.permissions && (
-          <p className="text-red-500 text-[13px] mb-3">{errors.permissions}</p>
+          <p className="mb-3 text-[13px] text-red-500">{errors.permissions}</p>
         )}
 
         {/* Permissions */}
-        <div className="border border-gray-200 rounded-lg overflow-hidden">
+        <div className="overflow-hidden rounded-lg border border-gray-200">
           {/* ── TABLE (lg and above) ── */}
-          <div className="hidden lg:block overflow-x-auto">
+          <div className="hidden overflow-x-auto lg:block">
             <div className="min-w-[640px]">
-              <div className={`${COLS} bg-white border-b border-gray-200`}>
-                <div className="py-3 px-4" />
+              <div className={`${COLS} border-b border-gray-200 bg-white`}>
+                <div className="px-4 py-3" />
                 {PERM_KEYS.map((k) => (
                   <div
                     key={k}
-                    className="py-3 px-2 text-[16px] xl:text-[18px] font-medium text-[#8B8B8B] text-center"
+                    className="px-2 py-3 text-center text-[16px] font-medium text-[#8B8B8B] xl:text-[18px]"
                   >
                     {COLUMN_LABELS[k]}
                   </div>
@@ -555,15 +491,15 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
                 return (
                   <div
                     key={row.id}
-                    className={`${COLS} items-center border-b border-gray-200 last:border-b-0 hover:bg-gray-50 transition-colors`}
+                    className={`${COLS} items-center border-b border-gray-200 transition-colors last:border-b-0 hover:bg-gray-50`}
                   >
-                    <div className="py-3 px-4 text-[15px] font-normal text-[#606060] break-words">
+                    <div className="break-words px-4 py-3 text-[15px] font-normal text-[#606060]">
                       {row.label}
                     </div>
                     {PERM_KEYS.map((key) => {
                       const disabled = viewOnly && key !== "view";
                       return (
-                        <div key={key} className="flex items-center justify-center py-2 px-1">
+                        <div key={key} className="flex items-center justify-center px-1 py-2">
                           <Toggle
                             label={`${row.label} ${COLUMN_LABELS[key]}`}
                             checked={disabled ? false : row.permissions[key]}
@@ -573,7 +509,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
                         </div>
                       );
                     })}
-                    <div className="flex items-center justify-center py-2 px-2">
+                    <div className="flex items-center justify-center px-2 py-2">
                       <FullAccessButton
                         active={isRowFull(row)}
                         onClick={() => toggleRowFullAccess(row.id)}
@@ -586,13 +522,13 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
           </div>
 
           {/* ── CARDS (below lg) ── */}
-          <div className="lg:hidden divide-y divide-gray-200">
+          <div className="divide-y divide-gray-200 lg:hidden">
             {rows.map((row) => {
               const viewOnly = isViewOnly(row.identity);
               return (
-                <div key={row.id} className="px-3 sm:px-4 py-3">
-                  <div className="flex items-center justify-between gap-3 mb-3">
-                    <p className="text-[14px] sm:text-[15px] font-medium text-[#606060] break-words min-w-0">
+                <div key={row.id} className="px-3 py-3 sm:px-4">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="min-w-0 break-words text-[14px] font-medium text-[#606060] sm:text-[15px]">
                       {row.label}
                     </p>
                     <FullAccessButton
@@ -600,7 +536,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
                       onClick={() => toggleRowFullAccess(row.id)}
                     />
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
                     {PERM_KEYS.map((key) => {
                       const disabled = viewOnly && key !== "view";
                       return (
@@ -633,7 +569,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 mt-5">
+        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
           <Button
             type="button"
             onClick={handleCancel}

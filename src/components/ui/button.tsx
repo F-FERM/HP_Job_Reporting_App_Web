@@ -23,7 +23,7 @@ const buttonVariants = cva(
           "font-poppins min-w-[140px] sm:min-w-[174px] h-[33px] gap-[5px] rounded-[8px] px-2 py-[5px]",
           "bg-primary text-white shadow-[0px_0px_4px_0px_#00000040]",
           "text-[12px] font-normal leading-[100%] tracking-[0%]",
-          "hover:bg-[#A823A2] focus-visible:ring-2 focus-visible:ring-[#F24DEB]/40",
+          "hover:bg-primary/80  focus-visible:ring-2 focus-visible:ring-[#F24DEB]/40",
           "[&_svg:not([class*='size-'])]:size-[15px]",
         ],
          closeRegisterShift: [
@@ -51,7 +51,7 @@ print: [
   "gap-[10px] rounded-[12px] px-4 sm:px-4 md:px-5",
   "bg-[#ACACAC] text-white",
   "text-[13px] sm:text-[14px] font-semibold uppercase leading-[100%] tracking-[0%]",
-  "hover:bg-[#9A9A9A] focus-visible:ring-2 focus-visible:ring-[#ACACAC]/40",
+  "hover:bg-primary focus-visible:ring-2 focus-visible:ring-[#ACACAC]/40",
 ],
 save: [
   "font-poppins w-full h-10 sm:h-[35px] sm:w-auto sm:min-w-[110px] md:min-w-[120px] lg:min-w-[130px]",
@@ -86,7 +86,7 @@ save: [
          deleteicon:
           "h-4 p-1 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6 cursor-pointer flex-shrink-0 text-red-600 hover:bg-red-100 hover:text-red-600 transition-colors",
         editicon:
-          "h-4 p-1 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6 cursor-pointer flex-shrink-0 hover:bg-[#F24DEB]/10 transition-colors text-primary",
+          "h-4 p-1 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6 cursor-pointer flex-shrink-0 hover:bg-primary/10 transition-colors text-primary",
         viewicon:
           "h-4 p-1 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6 cursor-pointer hover:bg-gray-300",
       },

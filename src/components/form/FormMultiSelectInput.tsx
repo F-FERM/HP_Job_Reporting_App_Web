@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 
+import { cn } from "@/src/lib/utils";
 import { ChevronDown, Search, X } from "lucide-react";
 
 import {
@@ -18,7 +19,6 @@ import {
   FormMessage,
 } from "../ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 type Status = "Active" | "Inactive" | "Pending";
 
@@ -43,6 +43,7 @@ interface formMultiSelectType {
   labelClassName?: string;
   onChange?: (values: string[]) => void;
   value?: string[];
+  /** Index-aligned with `value` (valueLabels[i] is the label of value[i]) */
   valueLabels?: string[];
   optional?: boolean;
   maxSelections?: number;
@@ -57,6 +58,12 @@ interface formMultiSelectType {
   onAdd?: () => void;
 }
 
+// Base look of the trigger. Keep this in sync with ui/input.tsx so the
+// field looks identical to FormInput (border, radius, bg, focus ring, text size).
+const TRIGGER_BASE =
+  "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left font-poppins text-base outline-none transition-[color,box-shadow] md:text-sm";
+const TRIGGER_FOCUS = "border-ring ring-[3px] ring-ring/50";
+
 // ── Checkbox SVG ───────────────────────────────────────────────────────────────
 const CheckboxIcon = ({
   checked,
@@ -66,7 +73,7 @@ const CheckboxIcon = ({
   indeterminate?: boolean;
 }) => (
   <span
-    className={`inline-flex items-center justify-center w-4 h-4 rounded shrink-0 transition-all
+    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded transition-all
       ${
         checked || indeterminate
           ? "bg-primary text-white"
@@ -98,12 +105,12 @@ const FormMultiSelectInput = ({
   description,
   placeholder,
   label,
+  className,
   disabled = false,
   required = false,
   selectLabel,
   options,
   onInteract,
-  defaultValue = [],
   value,
   active = false,
   labelClassName,
@@ -127,10 +134,18 @@ const FormMultiSelectInput = ({
     {},
   );
 
+  // Keep the popover exactly as wide as the trigger, even on resize / rotate
   useLayoutEffect(() => {
-    if (triggerRef.current) {
-      setWidth(triggerRef.current.offsetWidth);
-    }
+    const el = triggerRef.current;
+    if (!el) return;
+
+    const update = () => setWidth(el.offsetWidth);
+    update();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   // Seed cache from valueLabels (edit mode)
@@ -138,13 +153,16 @@ const FormMultiSelectInput = ({
     if (!value?.length || !valueLabels?.length) return;
 
     setSelectedCache((prev) => {
+      let changed = false;
       const next = { ...prev };
       value.forEach((id, index) => {
-        if (valueLabels[index]) {
-          next[id] = valueLabels[index];
+        const lbl = valueLabels[index];
+        if (lbl && next[id] !== lbl) {
+          next[id] = lbl;
+          changed = true;
         }
       });
-      return next;
+      return changed ? next : prev;
     });
   }, [value, valueLabels]);
 
@@ -267,6 +285,12 @@ const FormMultiSelectInput = ({
     return selectedCache[selectedValue] || selectedValue;
   };
 
+  // Only auto-focus the search box on devices with a real pointer. On phones it
+  // would pop the keyboard up and cover the options list.
+  const canAutoFocus =
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(hover: hover)").matches;
+
   return (
     <FormField
       name={name}
@@ -283,20 +307,33 @@ const FormMultiSelectInput = ({
           !allFilteredSelected;
 
         return (
-          <FormItem>
-            <FormLabel
-              className={`flex gap-2 text-base text-[#676767] font-normal mb-2 ${labelClassName}`}
-            >
-              {label}
-              {required && (
-                <span className="text-red-500 text-base font-medium">*</span>
-              )}
-              {optional && (
-                <span className="text-zinc-500 text-base font-normal">
-                  (Optional)
-                </span>
-              )}
-            </FormLabel>
+          <FormItem
+            className={cn(
+              "flex min-h-[63px] w-full max-w-[508px] flex-col gap-[10px] space-y-0",
+              className,
+            )}
+          >
+            {label && (
+              <FormLabel
+                className={cn(
+                  "flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black",
+                  labelClassName,
+                )}
+              >
+                {label}
+                {required && (
+                  <span className="text-[12px] font-medium text-red-500">
+                    *
+                  </span>
+                )}
+                {optional && !required && (
+                  <span className="text-[12px] font-medium text-black">
+                    (Optional)
+                  </span>
+                )}
+              </FormLabel>
+            )}
+
             <FormControl>
               <Popover
                 open={open}
@@ -308,74 +345,81 @@ const FormMultiSelectInput = ({
                   setOpen(next);
                 }}
               >
-                <PopoverTrigger >
+                <PopoverTrigger className="block w-full text-left">
                   <div
                     ref={triggerRef}
                     role="button"
                     aria-expanded={open}
                     aria-haspopup="listbox"
-                    className={`flex justify-between items-center gap-2
-                      ${currentValues.length > 0 ? "min-h-10 py-2" : "h-10"}
-                      px-3
-                      text-base font-normal
-                      border rounded-md
-                      transition-all duration-200
-                      bg-[#F5F5F5]
-                      cursor-pointer
-                      ${disabled ? "opacity-50 pointer-events-none" : ""}
-                      ${fieldState.error ? "border-red-500" : "border-gray-200"}`}
+                    aria-invalid={!!fieldState.error}
+                    className={cn(
+                      TRIGGER_BASE,
+                      "cursor-pointer ",
+                      
+                      currentValues.length > 0 ? "min-h-9 py-[5px]" : "h-9",
+                      fieldState.error ? "border-red-500" : "border-input",
+                      open && !fieldState.error && TRIGGER_FOCUS,
+                      disabled && "pointer-events-none opacity-50",
+                    )}
                     onClick={(e) => {
                       if (onInteract) onInteract(e);
                     }}
                   >
                     {/* Left: selected chips or placeholder */}
-                    <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                    <div
+                      className={cn(
+                        "flex min-w-0 flex-1 flex-wrap items-center gap-1",
+                        // many chips: scroll inside the field instead of growing forever
+                        "max-h-[88px] overflow-y-auto",
+                      )}
+                    >
                       {currentValues.length > 0 ? (
                         currentValues.map((selectedValue) => {
                           const displayLabel = getDisplayLabel(selectedValue);
 
                           return (
-                            <Tooltip key={selectedValue}>
-                              <TooltipTrigger >
-                                <div
-                                  className="flex items-center bg-[#E5E5E5] rounded-md px-2 py-1 text-xs max-w-[200px] cursor-help"
-                                  onClick={(e) => e.stopPropagation()}
+                            <div
+                              key={selectedValue}
+                              title={displayLabel}
+                              className="flex min-w-0 max-w-full items-center rounded-md bg-[#E5E5E5] px-2 py-1 text-[12px] leading-none sm:max-w-[200px]"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {active && (
+                                <span
+                                  className={`mr-1 inline-block h-2 w-2 shrink-0 rounded-full ${getStatusColor(selectedValue as Status)}`}
+                                />
+                              )}
+                              <span className="mr-1 truncate">
+                                {displayLabel}
+                              </span>
+                              {!disabled && (
+                                <span
+                                  role="button"
+                                  tabIndex={-1}
+                                  aria-label={`Remove ${displayLabel}`}
+                                  className="-mr-1 flex shrink-0 items-center justify-center p-1 hover:text-red-500"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    removeValue(
+                                      selectedValue,
+                                      field.onChange,
+                                      currentValues,
+                                    );
+                                  }}
                                 >
-                                  {active && (
-                                    <span
-                                      className={`inline-block w-2 h-2 mr-1 rounded-full shrink-0 ${getStatusColor(selectedValue as Status)}`}
-                                    />
-                                  )}
-                                  <span className="mr-1 truncate">
-                                    {displayLabel}
-                                  </span>
-                                  {!disabled && (
-                                    <X
-                                      className="h-3 w-3 cursor-pointer hover:text-red-500 shrink-0"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        removeValue(
-                                          selectedValue,
-                                          field.onChange,
-                                          currentValues,
-                                        );
-                                      }}
-                                    />
-                                  )}
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>{displayLabel}</p>
-                              </TooltipContent>
-                            </Tooltip>
+                                  <X className="h-3 w-3" />
+                                </span>
+                              )}
+                            </div>
                           );
                         })
                       ) : (
-                        <span className="text-[#BCBCBC] text-base font-normal truncate">
+                        <span className="truncate font-normal text-muted-foreground">
                           {placeholder}
                         </span>
                       )}
                     </div>
+
                     {onAdd && (
                       <span
                         role="button"
@@ -392,7 +436,7 @@ const FormMultiSelectInput = ({
                             onAdd();
                           }
                         }}
-                        className="ml-2 shrink-0 flex items-center justify-center w-5 h-5 cursor-pointer rounded-full border border-primary text-primary hover:border-[#4B1D6E] hover:text-[#4B1D6E] transition-colors"
+                        className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-primary text-primary transition-colors hover:border-[#4B1D6E] hover:text-[#4B1D6E]"
                       >
                         <svg
                           className="h-4 w-4"
@@ -409,28 +453,28 @@ const FormMultiSelectInput = ({
                       </span>
                     )}
 
-                    {/* Chevron — h-4 w-4 to match FormCombobox's rendered size */}
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
                   </div>
                 </PopoverTrigger>
 
                 <PopoverContent
-                  className="p-0 overflow-hidden"
+                  className="overflow-hidden p-0 font-poppins border-zinc-200 bg-[#efefef] "
                   style={{
                     width: width
                       ? `${width}px`
-                      : "var(--radix-popover-trigger-width)",
+                      : "var(--radix-popover-trigger-width) ",
+                    maxWidth: "calc(100vw - 1.5rem)",
                   }}
                   onWheel={(e) => e.stopPropagation()}
                 >
                   {/* Search */}
-                  <div className="p-2 border-b border-gray-100">
+                  <div className="border-b border-gray-100 p-2">
                     <div className="relative">
-                      <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                       <input
-                        autoFocus
+                        autoFocus={canAutoFocus}
                         type="text"
-                        className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                        className="w-full rounded-md border border-gray-200 py-2 pl-8 pr-3 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:text-sm"
                         placeholder={searchPlaceholder}
                         value={searchTerm}
                         onChange={(e) => handleSearchChange(e.target.value)}
@@ -443,9 +487,9 @@ const FormMultiSelectInput = ({
                   {showSelectAll &&
                     filteredOptions.length > 0 &&
                     !maxSelections && (
-                      <div className="px-2 pt-2 pb-1 border-b border-gray-100">
+                      <div className="border-b border-gray-100 px-2 pb-1 pt-2">
                         <div
-                          className="flex items-center gap-2 px-2 py-1.5 rounded-sm cursor-pointer hover:bg-accent select-none"
+                          className="flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-2.5 hover:bg-accent sm:py-1.5"
                           onClick={() =>
                             handleSelectAll(
                               field.onChange,
@@ -472,7 +516,7 @@ const FormMultiSelectInput = ({
 
                   {/* Options */}
                   <div
-                    className="max-h-48 overflow-y-auto p-1"
+                    className="max-h-[min(14rem,40dvh)] overflow-y-auto overscroll-contain p-1"
                     onWheel={(e) => e.stopPropagation()}
                   >
                     {selectLabel && (
@@ -482,7 +526,7 @@ const FormMultiSelectInput = ({
                     )}
 
                     {filteredOptions.length === 0 ? (
-                      <div className="px-2 py-3 text-sm text-gray-500 text-center">
+                      <div className="px-2 py-3 text-center text-sm text-gray-500">
                         {searchTerm
                           ? `No results found for "${searchTerm}"`
                           : "No options available"}
@@ -498,10 +542,9 @@ const FormMultiSelectInput = ({
                         return (
                           <div
                             key={item.value}
-                            className={`relative flex cursor-pointer select-none rounded-sm px-2 py-2 text-sm transition-colors 
-        hover:bg-accent hover:text-accent-foreground 
-        ${isSelected ? "bg-blue-50 text-primary" : ""} 
-        ${isDisabledOption ? "opacity-50 cursor-not-allowed" : ""}`}
+                            className={`relative flex cursor-pointer select-none rounded-sm px-2 py-2.5 text-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:py-2
+                              ${isSelected ? "bg-blue-50 text-primary" : ""}
+                              ${isDisabledOption ? "cursor-not-allowed opacity-50" : ""}`}
                             onClick={() => {
                               if (!isDisabledOption) {
                                 handleValueToggle(
@@ -514,17 +557,15 @@ const FormMultiSelectInput = ({
                             }}
                           >
                             <div
-                              className={`flex items-start w-full ${
+                              className={`flex w-full items-start ${
                                 showCheckbox ? "gap-3" : ""
                               }`}
                             >
-                              {/* Checkbox */}
                               {showCheckbox && (
                                 <CheckboxIcon checked={isSelected} />
                               )}
 
-                              {/* Label (WRAP FIX) */}
-                              <span className="flex-1 break-words whitespace-normal leading-snug">
+                              <span className="flex-1 whitespace-normal break-words leading-snug">
                                 {item.label}
                               </span>
                             </div>
@@ -544,7 +585,7 @@ const FormMultiSelectInput = ({
                 {currentValues.length}
               </FormDescription>
             )}
-            <FormMessage />
+            <FormMessage className="text-[12px]" />
           </FormItem>
         );
       }}

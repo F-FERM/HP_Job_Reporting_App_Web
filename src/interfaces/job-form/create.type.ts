@@ -8,6 +8,6 @@ export interface AddJobFormPayload {
   amount: number;
   winNumber: string;
   locationId: string;
-  hardCopyImageUrls: string;
+  hardCopyImageUrls: string[];
   remark: string;
 }

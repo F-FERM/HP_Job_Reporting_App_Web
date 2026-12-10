@@ -3,12 +3,12 @@
 import { IconSettings } from "@tabler/icons-react";
 import { LogOut, Menu, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
 import { SETTINGS_ITEMS } from "./NavConfig";
 
 interface NavbarProps {
-  title: string;
+  title: ReactNode;
   onOpenMobile: () => void;
   userName?: string;
   userRole?: string;
@@ -69,7 +69,7 @@ export default function Navbar({
         <span className="hidden sm:block">
           <Logo height={28} />
         </span>
-        <Menu size={24} className="text-[#0d85cc]" />
+        <Menu size={24} className="text-primary" />
       </button>
 
       <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold uppercase tracking-wide text-black sm:flex-none sm:text-xl md:mr-4">
@@ -88,6 +88,7 @@ export default function Navbar({
               setProfileOpen(false);
             }}
             aria-label="Settings"
+            aria-haspopup="menu"
             aria-expanded={settingsOpen}
           >
             <IconSettings size={24} className="cursor-pointer" />
@@ -95,24 +96,34 @@ export default function Navbar({
 
           {settingsOpen && (
             <div
-              className="absolute right-0 top-full z-50 mt-2 rounded-xl border border-gray-100 bg-white p-2 shadow-xl"
-              style={{ minWidth: "140px", maxWidth: "calc(100vw - 1.5rem)" }}
+              role="menu"
+              aria-label="Settings"
+              // Narrower panel: 176px on phones, 192px from sm up, never wider than the screen
+              className="absolute right-0 top-full z-50 mt-2 w-[176px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-1.5 shadow-xl sm:w-[192px]"
             >
-              <div className="flex flex-row flex-wrap justify-center gap-1">
+              <p className="px-3 pb-1.5 pt-1 text-xs font-semibold text-gray-400">
+                Settings
+              </p>
+
+              {/* Scrolls inside the panel if the list is taller than the screen */}
+              <div className="flex max-h-[min(400px,70dvh)] flex-col overflow-y-auto overscroll-contain px-1.5">
                 {SETTINGS_ITEMS.map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
                       key={item.title}
                       type="button"
+                      role="menuitem"
+                      title={item.title}
                       onClick={() => {
                         router.push(item.url);
                         setSettingsOpen(false);
                       }}
-                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-gray-700 transition-colors duration-150 hover:bg-[#0E54C1] hover:text-white"
+                      // taller rows on phones = easier to tap
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-gray-700 transition-colors duration-150 hover:bg-[#0E54C1] hover:text-white focus-visible:bg-[#0E54C1] focus-visible:text-white focus-visible:outline-none sm:py-2"
                     >
-                      <Icon size={20} strokeWidth={1.5} />
-                      <span className="whitespace-nowrap text-xs font-medium">
+                      <Icon size={18} strokeWidth={1.5} className="shrink-0" />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
                         {item.title}
                       </span>
                     </button>
@@ -128,6 +139,7 @@ export default function Navbar({
           <button
             type="button"
             aria-label="Profile menu"
+            aria-haspopup="menu"
             aria-expanded={profileOpen}
             onClick={() => {
               setProfileOpen((p) => !p);
@@ -151,7 +163,11 @@ export default function Navbar({
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-xl">
+            <div
+              role="menu"
+              aria-label="Profile"
+              className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-xl"
+            >
               {/* Name/role shown here on phones, where the pill hides them */}
               <div className="mb-1 border-b border-gray-100 px-4 pb-2 sm:hidden">
                 <p className="truncate text-sm font-bold uppercase text-gray-900">
@@ -175,6 +191,7 @@ export default function Navbar({
               </button> */}
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   setProfileOpen(false);
                   onLogout?.();

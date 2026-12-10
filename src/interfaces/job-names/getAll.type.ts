@@ -1,7 +1,7 @@
 export interface ListJobNamesResponse {
   success: boolean;
   message: string;
-  data: Datum[];
+  data: JobNames[];
   pagination: Pagination;
   statusCode: number;
 }
@@ -13,7 +13,7 @@ interface Pagination {
   totalPages: number;
 }
 
-interface Datum {
+export interface JobNames {
   _id: string;
   isDeleted: boolean;
   createdBy: string;

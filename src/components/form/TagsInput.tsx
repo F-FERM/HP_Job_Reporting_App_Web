@@ -1,17 +1,22 @@
+"use client";
 import { useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useFormContext } from "react-hook-form";
+import { cn } from "@/src/lib/utils";
+import { Input } from "../ui/input";
 
 interface PositionTagInputProps {
   name: string;
   label?: string;
   value: string[];
   onChange: (tags: string[]) => void;
-  onInputChange?: (value: string) => void; 
+  onInputChange?: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  labelClassName?: string;
   required?: boolean;
+  optional?: boolean;
   validate?: (value: string, currentTags: string[]) => string | undefined;
 }
 
@@ -20,11 +25,13 @@ export default function PositionTagInput({
   label,
   value = [],
   onChange,
-  onInputChange, 
+  onInputChange,
   placeholder = "Enter position name",
   disabled = false,
   className = "",
+  labelClassName = "",
   required,
+  optional,
   validate,
 }: PositionTagInputProps) {
   const [inputVal, setInputVal] = useState("");
@@ -41,7 +48,6 @@ export default function PositionTagInput({
   // ── Add tag with optional external validation ──────────────────
   const addTag = () => {
     const trimmed = inputVal.trim();
-
     if (!trimmed) return;
 
     if (validate) {
@@ -55,7 +61,7 @@ export default function PositionTagInput({
     setInputError("");
     onChange([...tags, trimmed]);
     setInputVal("");
-    onInputChange?.(""); // ← notify parent: input is now cleared
+    onInputChange?.("");
     inputRef.current?.focus();
   };
 
@@ -73,88 +79,111 @@ export default function PositionTagInput({
     onChange(tags.filter((_, i) => i !== idx));
   };
 
-  // ── Whichever error is active ──────────────────────────────────
   const displayError = inputError || rhfError;
   const hasError = !!displayError;
+  const errorId = `${name}-error`;
 
   return (
-    <div className={`flex flex-col gap-1 ${className}`}>
-      {/* Label */}
+    // Same outer layout as FormInput's FormItem
+    <div
+      className={cn(
+        "flex w-full max-w-[508px] min-h-[63px] flex-col gap-[10px]",
+        className,
+      )}
+    >
+      {/* Label — same classes as FormInput */}
       {label && (
         <label
           htmlFor={name}
-          className="flex text-base text-[#676767] font-normal mb-1"
+          className={cn(
+            "flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black",
+            hasError && "text-red-500",
+            labelClassName,
+          )}
         >
           {label}
           {required && (
-            <span className="text-red-500 text-base font-medium ml-2">*</span>
+            <span className="text-[12px] font-medium text-red-500">*</span>
+          )}
+          {optional && !required && (
+            <span className="text-[12px] font-medium text-black">
+              (Optional)
+            </span>
           )}
         </label>
       )}
 
-      {/* Input row */}
-      <div
-        className={`flex items-center gap-2 w-full border-2 rounded-md bg-[#F5F5F5] px-3 py-2 focus-within:ring-2 focus-within:ring-primary/20 transition-all duration-200
-          ${hasError ? "border-red-500 focus-within:border-red-500" : "border-gray-200 focus-within:border-gray-400"}
-          ${disabled ? "opacity-50 cursor-not-allowed" : ""}
-        `}
-      >
-        <input
-          ref={inputRef}
-          id={name}
-          name={name}
-          type="text"
-          value={inputVal}
-          disabled={disabled}
-          onChange={(e) => {
-            const val = e.target.value;
-            setInputVal(val);
-            onInputChange?.(val); // ← notify parent on every keystroke
-            if (inputError) setInputError(""); // clear on type
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          className="flex-1 outline-none text-base font-normal placeholder:text-[#BCBCBC] placeholder:text-base placeholder:font-normal h-7 min-w-0  [&:-webkit-autofill]:![box-shadow:0_0_0px_1000px_#F5F5F5_inset] [&:-webkit-autofill]:[transition:background-color_5000s_ease-in-out_0s]"
-        />
+      {/* Input row: shared <Input> + square add button */}
+      <div className="flex w-full min-w-0 items-stretch gap-2">
+        <div className="min-w-0 flex-1">
+          <Input
+            ref={inputRef}
+            id={name}
+            name={name}
+            type="text"
+            enterKeyHint="done"
+            autoComplete="off"
+            value={inputVal}
+            disabled={disabled}
+            aria-invalid={hasError}
+            aria-describedby={hasError ? errorId : undefined}
+            onChange={(e) => {
+              const val = e.target.value;
+              setInputVal(val);
+              onInputChange?.(val);
+              if (inputError) setInputError("");
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            // 16px on phones stops iOS from zooming in on tap
+            className="text-base sm:text-sm"
+          />
+        </div>
+
         <button
           type="button"
           disabled={disabled || inputVal.trim() === ""}
           onClick={addTag}
-          className="flex items-center justify-center w-7 h-7 rounded-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex-shrink-0"
           aria-label="Add position"
+          title="Add position"
+          // aspect-square + stretch = same height as the input, square shape
+          className="flex aspect-square shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Plus size={25} />
+          <Plus className="size-4" />
         </button>
       </div>
 
-      {/* Error message — input error takes priority over RHF error */}
+      {/* Error — input error takes priority over RHF error */}
       {displayError && (
-        <p className="text-red-500 text-sm mt-0.5">{displayError}</p>
+        <p id={errorId} className="text-[12px] font-medium text-red-500">
+          {displayError}
+        </p>
       )}
 
-      {/* Badge list */}
+      {/* Tags */}
       {tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 mt-1">
+        <ul className="flex flex-wrap gap-2" aria-label="Added positions">
           {tags.map((tag, idx) => (
-            <span
+            <li
               key={tag + idx}
-              className="inline-flex items-center gap-1 bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium max-w-[200px]"
               title={tag}
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-zinc-200 bg-zinc-100 py-1 pl-3 pr-1.5 font-poppins text-[12px] font-medium text-black sm:max-w-[220px]"
             >
-              <span className="truncate">{tag}</span>
+              <span className="min-w-0 truncate">{tag}</span>
               {!disabled && (
                 <button
                   type="button"
                   onClick={() => removeTag(idx)}
-                  className="text-primary/60 hover:text-primary focus:outline-none transition-colors"
                   aria-label={`Remove ${tag}`}
+                  // larger hit area on phones without making the chip bigger
+                  className="-my-1 flex size-6 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-5"
                 >
-                  <X size={12} />
+                  <X className="size-3.5 sm:size-3" />
                 </button>
               )}
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
