@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import UserGroupTableSkeleton from "./UserGroupSkeletonLoading";
 import { Privilege } from "@/src/interfaces/privilege/getAll.type";
 import { useDeletePrivilege } from "@/src/api/privilege/hooks/delete.hook";
+import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { ConfirmationDialog } from "../common/ConfirmationDialogue";
 
 // One place for every user-group URL
@@ -71,6 +72,7 @@ const UserGroupTable = ({
   onRowClick,
 }: UserGroupTableProps) => {
   const router = useRouter();
+  const { canUpdate, canDelete } = usePermissions(MODULES.PRIVILEGE);
   const [groupToDelete, setGroupToDelete] = useState<Privilege | null>(null);
   const { mutate: DeleteUserGroup, isPending } = useDeletePrivilege();
 
@@ -145,45 +147,49 @@ const UserGroupTable = ({
                 </div>
 
                 {/* System groups can't be edited or deleted */}
-                {!group.isSystemGenerated && (
+                {!group.isSystemGenerated && (canUpdate || canDelete) && (
                   <div
                     className="flex shrink-0 items-center gap-1"
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            type="button"
-                            aria-label="Edit"
-                            variant="editicon"
-                            onClick={() =>
-                              router.push(`${USER_GROUP_ROUTE}/edit/${group._id}`)
-                            }
-                          >
-                            <Pencil className="size-4 text-primary" />
-                          </Button>
-                        }
-                      />
-                      <TooltipContent>Edit</TooltipContent>
-                    </Tooltip>
+                    {canUpdate && (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              type="button"
+                              aria-label="Edit"
+                              variant="editicon"
+                              onClick={() =>
+                                router.push(`${USER_GROUP_ROUTE}/edit/${group._id}`)
+                              }
+                            >
+                              <Pencil className="size-4 text-primary" />
+                            </Button>
+                          }
+                        />
+                        <TooltipContent>Edit</TooltipContent>
+                      </Tooltip>
+                    )}
 
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            type="button"
-                            aria-label="Delete"
-                            variant="deleteicon"
-                            onClick={() => setGroupToDelete(group)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        }
-                      />
-                      <TooltipContent>Delete</TooltipContent>
-                    </Tooltip>
+                    {canDelete && (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              type="button"
+                              aria-label="Delete"
+                              variant="deleteicon"
+                              onClick={() => setGroupToDelete(group)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                        />
+                        <TooltipContent>Delete</TooltipContent>
+                      </Tooltip>
+                    )}
                   </div>
                 )}
               </div>
@@ -218,7 +224,7 @@ const UserGroupTable = ({
       </section>
 
       <ConfirmationDialog
-        open={!!groupToDelete}
+        open={!!groupToDelete && canDelete}
         onOpenChange={handleConfirmDialogClose}
         onConfirm={handleConfirmDelete}
         message={`Are you sure you want to delete user group "${groupToDelete?.name}"?`}

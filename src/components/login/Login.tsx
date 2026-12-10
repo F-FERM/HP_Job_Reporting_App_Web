@@ -4,18 +4,21 @@ import LoginForm from "./LoginForm";
 import LoginImage from "./LoginImage";
 import LoginLogo from "./LoginLogo";
 import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
+import { getDefaultAuthorizedRoute } from "@/src/components/layout/NavConfig";
+import { useAuthSession } from "@/src/hooks/usePermissions";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 const Login = () => {
   const router = useRouter();
+  const session = useAuthSession();
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    if (token) {
-      router.replace("/job-reporting/customer");
+    if (session.isLoaded && session.isAuthenticated) {
+      const target = getDefaultAuthorizedRoute(session) ?? "/job-reporting";
+      router.replace(target);
     }
-  }, [router]);
+  }, [router, session]);
 
   return (
     <div className="min-h-dvh flex flex-col lg:flex-row">

@@ -1,9 +1,10 @@
 "use client";
 
+import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import { IconSettings } from "@tabler/icons-react";
 import { LogOut, Menu, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
 import Logo from "./Logo";
 import { SETTINGS_ITEMS } from "./NavConfig";
@@ -26,10 +27,18 @@ export default function Navbar({
   onOpenProfile,
 }: NavbarProps) {
   const router = useRouter();
+  const session = useAuthSession();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const visibleSettingsItems = useMemo(() => {
+    if (!session.isLoaded) return [];
+    return SETTINGS_ITEMS.filter((item) =>
+      hasModuleAccess(session, item.module),
+    );
+  }, [session]);
 
   // Close dropdowns on outside click / touch / Escape
   useEffect(() => {
@@ -82,60 +91,62 @@ export default function Navbar({
         <InstallAppButton variant="navbar" />
 
         {/* Settings */}
-        <div className="relative" ref={settingsRef}>
-          <button
-            type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-primary hover:text-white"
-            onClick={() => {
-              setSettingsOpen((p) => !p);
-              setProfileOpen(false);
-            }}
-            aria-label="Settings"
-            aria-haspopup="menu"
-            aria-expanded={settingsOpen}
-          >
-            <IconSettings size={24} className="cursor-pointer" />
-          </button>
-
-          {settingsOpen && (
-            <div
-              role="menu"
+        {visibleSettingsItems.length > 0 && (
+          <div className="relative" ref={settingsRef}>
+            <button
+              type="button"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-primary hover:text-white"
+              onClick={() => {
+                setSettingsOpen((p) => !p);
+                setProfileOpen(false);
+              }}
               aria-label="Settings"
-              // Narrower panel: 176px on phones, 192px from sm up, never wider than the screen
-              className="absolute right-0 top-full z-50 mt-2 w-[176px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-1.5 shadow-xl sm:w-[192px]"
+              aria-haspopup="menu"
+              aria-expanded={settingsOpen}
             >
-              <p className="px-3 pb-1.5 pt-1 text-xs font-semibold text-gray-400">
-                Settings
-              </p>
+              <IconSettings size={24} className="cursor-pointer" />
+            </button>
 
-              {/* Scrolls inside the panel if the list is taller than the screen */}
-              <div className="flex max-h-[min(400px,70dvh)] flex-col overflow-y-auto overscroll-contain px-1.5">
-                {SETTINGS_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.title}
-                      type="button"
-                      role="menuitem"
-                      title={item.title}
-                      onClick={() => {
-                        router.push(item.url);
-                        setSettingsOpen(false);
-                      }}
-                      // taller rows on phones = easier to tap
-                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-gray-700 transition-colors duration-150 hover:bg-[#0E54C1] hover:text-white focus-visible:bg-[#0E54C1] focus-visible:text-white focus-visible:outline-none sm:py-2"
-                    >
-                      <Icon size={18} strokeWidth={1.5} className="shrink-0" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {item.title}
-                      </span>
-                    </button>
-                  );
-                })}
+            {settingsOpen && (
+              <div
+                role="menu"
+                aria-label="Settings"
+                // Narrower panel: 176px on phones, 192px from sm up, never wider than the screen
+                className="absolute right-0 top-full z-50 mt-2 w-[176px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-1.5 shadow-xl sm:w-[192px]"
+              >
+                <p className="px-3 pb-1.5 pt-1 text-xs font-semibold text-gray-400">
+                  Settings
+                </p>
+
+                {/* Scrolls inside the panel if the list is taller than the screen */}
+                <div className="flex max-h-[min(400px,70dvh)] flex-col overflow-y-auto overscroll-contain px-1.5">
+                  {visibleSettingsItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.title}
+                        type="button"
+                        role="menuitem"
+                        title={item.title}
+                        onClick={() => {
+                          router.push(item.url);
+                          setSettingsOpen(false);
+                        }}
+                        // taller rows on phones = easier to tap
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-gray-700 transition-colors duration-150 hover:bg-[#0E54C1] hover:text-white focus-visible:bg-[#0E54C1] focus-visible:text-white focus-visible:outline-none sm:py-2"
+                      >
+                        <Icon size={18} strokeWidth={1.5} className="shrink-0" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                          {item.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Profile pill */}
         <div className="relative" ref={profileRef}>

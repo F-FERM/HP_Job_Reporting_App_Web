@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import NoPermission from "../common/NoPermission";
 import { Button } from "../ui/button";
 import UserGroupNameInput from "../form/UserGroupFormInput";
 import { USER_GROUP_ROUTE } from "./UserGroupTable";
@@ -166,6 +168,8 @@ export function UserGroupSkeleton() {
 const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
   const router = useRouter();
   const pathname = usePathname();
+  const { canCreate, canUpdate, isLoaded } = usePermissions(MODULES.PRIVILEGE);
+  const hasRequiredPermission = isEdit ? canUpdate : canCreate;
   const breadcrumb = pathname
     .split("/")
     .filter(Boolean)
@@ -196,6 +200,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
     queryFn: () => ListModulesApi({ page: 1, limit: 100 }),
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
+    enabled: isLoaded && hasRequiredPermission,
   });
 
   // ── Fetch existing group (edit mode only) ──
@@ -207,7 +212,7 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
   } = useQuery({
     queryKey: ["privilegeById", groupId],
     queryFn: () => ListPrivilegesByIdApi(groupId!),
-    enabled: !!isEdit && !!groupId,
+    enabled: isLoaded && hasRequiredPermission && !!isEdit && !!groupId,
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: false,
@@ -359,11 +364,23 @@ const AddUserGroup = ({ isEdit, groupId }: AddUserGroupProps) => {
   };
 
   const loadError = modulesError || (!!isEdit && groupError);
-  const isPageLoading = !ready && !loadError;
+  const isPageLoading = !isLoaded || (hasRequiredPermission && !ready && !loadError);
 
   // ── Loading skeleton ──
   if (isPageLoading) {
     return <UserGroupSkeleton />;
+  }
+
+  if (isLoaded && !hasRequiredPermission) {
+    return (
+      <NoPermission
+        message={
+          isEdit
+            ? "You do not have permission to edit user groups."
+            : "You do not have permission to create user groups."
+        }
+      />
+    );
   }
 
   // ── Load error ──

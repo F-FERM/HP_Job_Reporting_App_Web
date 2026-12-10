@@ -5,15 +5,20 @@ import { Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ListPrivilegeApi } from "@/src/api/privilege/api/getAll";
+import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import NoPermission from "../common/NoPermission";
 import PageHeader from "../common/PageHeader";
 import { PaginationComponent } from "../common/PaginationComponent";
 import SearchBar from "../common/Searchbar";
 import ErrorHandling from "../Error/ErrorHandling";
 import UserGroupTable, { USER_GROUP_ROUTE } from "./UserGroupTable";
+import UserGroupTableSkeleton from "./UserGroupSkeletonLoading";
 import customerIcon from "../../../public/logo/logo.png"
 
 const ListUserGroups = () => {
   const router = useRouter();
+  const { canCreate, canRead, isLoaded, hasAccess } =
+    usePermissions(MODULES.PRIVILEGE);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
@@ -28,6 +33,7 @@ const ListUserGroups = () => {
         limit: pageSize,
       }),
     placeholderData: keepPreviousData,
+    enabled: isLoaded && canRead,
   });
 
   const userGroups = Array.isArray(data?.data) ? data.data : [];
@@ -45,6 +51,10 @@ const ListUserGroups = () => {
     }
   }, [userGroups.length, isLoading, isPlaceholderData, currentPage]);
 
+  if (isLoaded && !hasAccess) {
+    return <NoPermission />;
+  }
+
   if (isError) {
     return (
       <div className="flex items-center justify-center">
@@ -59,56 +69,70 @@ const ListUserGroups = () => {
         title="User Groups"
         subtitle="Manage user groups and what each group can access."
         icon={customerIcon}
-        actions={[
-          {
-            label: "Add User Group",
-            icon: <Plus />,
-            onClick: () => router.push(`${USER_GROUP_ROUTE}/add`),
-          },
-        ]}
+        actions={
+          canCreate
+            ? [
+                {
+                  label: "Add User Group",
+                  icon: <Plus />,
+                  onClick: () => router.push(`${USER_GROUP_ROUTE}/add`),
+                },
+              ]
+            : []
+        }
       />
 
-      {/* Search */}
-      <section className="rounded-[10px] bg-[#EFEFEF] px-4 py-3 sm:px-5">
-        <SearchBar
-          icon={Search}
-          placeholder="Search by group name..."
-          value={query}
-          onSearch={(v) => {
-            setQuery(v.trim());
-            setCurrentPage(1);
-          }}
-          className="w-full max-w-none sm:w-[321px]"
-        />
-      </section>
+      {!isLoaded ? (
+        <UserGroupTableSkeleton />
+      ) : !canRead ? (
+        <div className="rounded-[10px] bg-[#EFEFEF] px-4 py-12 text-center font-poppins text-[13px] text-[#848484]">
+          You do not have permission to view user groups.
+        </div>
+      ) : (
+        <>
+          {/* Search */}
+          <section className="rounded-[10px] bg-[#EFEFEF] px-4 py-3 sm:px-5">
+            <SearchBar
+              icon={Search}
+              placeholder="Search by group name..."
+              value={query}
+              onSearch={(v) => {
+                setQuery(v.trim());
+                setCurrentPage(1);
+              }}
+              className="w-full max-w-none sm:w-[321px]"
+            />
+          </section>
 
-      {/* Cards */}
-      <div
-        className={isPlaceholderData ? "opacity-60 transition-opacity" : ""}
-      >
-        <UserGroupTable
-          data={userGroups}
-          currentPage={currentPage}
-          itemsPerPage={pageSize}
-          isLoading={isLoading}
-          onRowClick={(group) =>
-            router.push(`${USER_GROUP_ROUTE}/${group._id}`)
-          }
-        />
-      </div>
+          {/* Cards */}
+          <div
+            className={isPlaceholderData ? "opacity-60 transition-opacity" : ""}
+          >
+            <UserGroupTable
+              data={userGroups}
+              currentPage={currentPage}
+              itemsPerPage={pageSize}
+              isLoading={isLoading}
+              onRowClick={(group) =>
+                router.push(`${USER_GROUP_ROUTE}/${group._id}`)
+              }
+            />
+          </div>
 
-      <PaginationComponent
-        currentPage={currentPage}
-        totalItems={totalCount}
-        pageSizeOptions={[6, 12, 24, 48]}
-        showItemsInfo
-        itemsPerPage={pageSize}
-        onPageChange={setCurrentPage}
-        onItemsPerPageChange={(size) => {
-          setPageSize(size);
-          setCurrentPage(1);
-        }}
-      />
+          <PaginationComponent
+            currentPage={currentPage}
+            totalItems={totalCount}
+            pageSizeOptions={[6, 12, 24, 48]}
+            showItemsInfo
+            itemsPerPage={pageSize}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 };

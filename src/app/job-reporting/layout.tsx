@@ -4,6 +4,9 @@ import MobileSidebar from "@/src/components/layout/MobileSidebar";
 import Navbar from "@/src/components/layout/Navbar";
 import { ALL_ITEMS, isActive } from "@/src/components/layout/NavConfig";
 import Sidebar from "@/src/components/layout/Sidebar";
+import { useAuthSession } from "@/src/hooks/usePermissions";
+import { clearAuthSession } from "@/src/utility/persistAuthSession";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import React, { Suspense, useCallback, useState } from "react";
 
@@ -31,19 +34,21 @@ function NavbarTitle() {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const session = useAuthSession();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
-  // Replace with your real user data (auth hook / store)
-  const userName = "Name";
-  const userRole = "Owner";
+  const userName = session.isLoaded && session.username ? session.username : "User";
+  const userRole =
+    session.isLoaded && session.roles.length > 0 ? session.roles[0] : "User";
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 
-  // Replace with your real logout logic
-const handleLogout = () => {
-    localStorage.removeItem("access_token");
+  const handleLogout = () => {
+    clearAuthSession();
+    queryClient.clear();
     router.push("/login");
     setIsProfileModalOpen(false);
   };

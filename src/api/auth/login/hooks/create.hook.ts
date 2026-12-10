@@ -5,7 +5,7 @@ import { UserLogin } from "../api/create";
 import { toast } from "sonner";
 import { toastDuration } from "@/src/lib/toast";
 import { CustomError } from "@/src/interfaces/error/customError.type";
-import { LocalStorage } from "@/src/utility/localStorage";
+import { persistAuthSession } from "@/src/utility/persistAuthSession";
 import { LoginResponse } from "@/src/interfaces/login/loginresponse.type";
 
 export const useLogin = () => {
@@ -23,8 +23,8 @@ export const useLogin = () => {
       toast.success("Login Successfully", {
         duration: toastDuration,
       });   
-      LocalStorage.setItem("access_token", data.access_token);
-      router.push("/job-reporting");
+      persistAuthSession(data.access_token);
+      router.push("/job-reporting/customer");
     },
     onError: (error: unknown) => {
       const errorData = error as CustomError;

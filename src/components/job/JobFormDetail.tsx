@@ -3,10 +3,12 @@
 import { ListJobFormByIdApi } from "@/src/api/job-form/api/getById";
 import { Button } from "@/src/components/ui/button";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
+import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, ImageOff } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { ReactNode, useState } from "react";
+import NoPermission from "../common/NoPermission";
 import ErrorHandling from "../Error/ErrorHandling";
 
 const formatAmount = (n?: number) =>
@@ -179,14 +181,21 @@ export default function JobFormDetail() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = params?.id;
+  const { canRead, isLoaded } = usePermissions(MODULES.JOB_ENTRY_FORM);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["jobformById", id],
     queryFn: () => ListJobFormByIdApi(String(id)),
-    enabled: !!id,
+    enabled: !!id && isLoaded && canRead,
   });
 
   const job = ((data as any)?.data ?? data) as JobForm | undefined;
+
+  if (isLoaded && !canRead) {
+    return (
+      <NoPermission message="You do not have permission to view job details." />
+    );
+  }
 
   if (isError) {
     return (
@@ -216,8 +225,8 @@ export default function JobFormDetail() {
         </Button>
       </div>
 
-      {isLoading || !job ? (
-        isLoading ? (
+      {!isLoaded || isLoading || !job ? (
+        !isLoaded || isLoading ? (
           <DetailSkeleton />
         ) : (
           <div className="rounded-[10px] bg-[#EFEFEF] px-4 py-12 text-center text-[12px] text-[#848484]">

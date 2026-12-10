@@ -1,6 +1,8 @@
 "use client";
 
+import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import Link from "next/link";
+import { useMemo } from "react";
 import { isActive, NAV_SECTIONS, NavItem } from "./NavConfig";
 
 function SidebarLink({
@@ -47,12 +49,24 @@ export default function SidebarNav({
   showLabels: boolean;
   onNavigate?: () => void;
 }) {
+  const session = useAuthSession();
+
+  const visibleSections = useMemo(() => {
+    if (!session.isLoaded) return [];
+    return NAV_SECTIONS.map((section) => ({
+      ...section,
+      items: section.items.filter((item) =>
+        hasModuleAccess(session, item.module),
+      ),
+    })).filter((section) => section.items.length > 0);
+  }, [session]);
+
   return (
     <nav
       className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pb-4 [scrollbar-width:thin]"
       aria-label="Main navigation"
     >
-      {NAV_SECTIONS.map((section, i) => (
+      {visibleSections.map((section, i) => (
         <div key={section.label} className="flex flex-col gap-1">
           {showLabels ? (
             <p
