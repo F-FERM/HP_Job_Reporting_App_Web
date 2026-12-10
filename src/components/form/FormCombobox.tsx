@@ -47,6 +47,7 @@ interface FormComboboxProps {
   displayValueOnly?: boolean;
   searchable?: boolean;
   onAdd?: () => void;
+  addButtonClassName?: string;
 }
 
 const FormCombobox = ({
@@ -70,6 +71,7 @@ const FormCombobox = ({
   displayValueOnly = false,
   searchable = true,
   onAdd,
+  addButtonClassName,
 }: FormComboboxProps) => {
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
@@ -256,8 +258,10 @@ const FormCombobox = ({
                 title={`Add ${label ?? "option"}`}
                 disabled={disabled || readonly}
                 onClick={onAdd}
-                // aspect-square + stretch = same height as the input, square shape
-                className="flex aspect-square shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className={cn(
+                  "flex shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                  addButtonClassName ?? "aspect-square",
+                )}
               >
                 <Plus className="size-4" />
               </button>
