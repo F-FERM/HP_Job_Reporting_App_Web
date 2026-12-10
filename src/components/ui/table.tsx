@@ -69,7 +69,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap bg-white text-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -102,7 +102,29 @@ function TableCaption({
     />
   )
 }
-
+function TableEmpty({
+  colSpan,
+  children,
+  className,
+}: {
+  colSpan: number;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <tr data-slot="table-empty">
+      <td
+        colSpan={colSpan}
+        className={cn(
+          "h-[100px] px-[15px] text-center align-middle font-poppins text-[12px] font-normal text-[#919191]",
+          className
+        )}
+      >
+        {children}
+      </td>
+    </tr>
+  );
+}
 export {
   Table,
   TableHeader,
@@ -112,4 +134,5 @@ export {
   TableRow,
   TableCell,
   TableCaption,
+  TableEmpty
 }

@@ -1,18 +1,25 @@
 "use client";
-import {
-  Dispatch,
-  SetStateAction,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/src/lib/utils";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "../ui/form";
+import { Input } from "../ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
-
-
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "../ui/command";
 
 export interface selectType {
   label: string;
@@ -70,7 +77,6 @@ const FormCombobox = ({
   const [selectedOption, setSelectedOption] = useState<selectType | null>(null);
 
   // Keep the dropdown exactly as wide as the trigger on every screen size
-  // (window resize, rotation, sidebar open / close, dialog resize…)
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -82,9 +88,12 @@ const FormCombobox = ({
   }, []);
 
   const handleOpenChange = (next: boolean) => {
+    if (next && (disabled || readonly)) return;
     if (next) setSearch?.("");
     setOpen(next);
   };
+
+  const hasOptions = !!options?.length;
 
   return (
     <FormField
@@ -93,66 +102,76 @@ const FormCombobox = ({
         const currentValue = value || field.value || "";
 
         const getDisplayValue = () => {
-          if (!currentValue) return null;
-
+          if (!currentValue) return "";
           if (selectedOption && selectedOption.value === currentValue) {
             return displayValueOnly ? currentValue : selectedOption.label;
           }
-
           const found = options.find((o) => o.value === currentValue);
-          if (!found) return valueLabel || null;
+          if (!found) return valueLabel || "";
           return displayValueOnly ? currentValue : found.label;
         };
 
         const displayValue = getDisplayValue();
-        const Chevron = open ? ChevronUp : ChevronDown;
 
+        // Same label styling as FormInput
         const labelContent = (
           <>
             {label}
-            {required && <span className="text-red-500">*</span>}
-            {optional && <span className="text-[#585858]">(Optional)</span>}
+            {required && (
+              <span className="text-[12px] font-medium text-red-500">*</span>
+            )}
+            {optional && !required && (
+              <span className="text-[12px] font-medium text-black">
+                (Optional)
+              </span>
+            )}
           </>
+        );
+        const labelClasses = cn(
+          "flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black",
+          labelClassName,
         );
 
         const combobox = (
-          <div className="flex w-full min-w-0 items-center gap-2">
-            {/* wrapRef wraps only the trigger, so the dropdown matches the trigger width (not trigger + button) */}
-            <div ref={wrapRef} className="min-w-0 flex-1">
+          // items-stretch: the + button always matches the input height
+          <div className="flex w-full min-w-0 items-stretch gap-2">
+            <div ref={wrapRef} className="relative min-w-0 flex-1">
               <Popover open={open} onOpenChange={handleOpenChange}>
                 <PopoverTrigger
                   disabled={disabled}
+                  nativeButton={false}
                   render={(props) => (
                     <FormControl>
-                      <button
+                      {/* The trigger IS the shared <Input>, so its background,
+                          border, height, radius and focus ring always match FormInput */}
+                      <Input
                         {...props}
-                        type="button"
+                        type="text"
                         role="combobox"
+                        readOnly
+                        disabled={disabled}
+                        aria-expanded={open}
+                        aria-haspopup="listbox"
                         title={displayValue || undefined}
+                        value={displayValue}
+                        placeholder={
+                          hasOptions ? placeholder : "No options available"
+                        }
                         className={cn(
-                          // smaller side padding on phones so the text gets more room
-                          "flex h-[35px] w-full min-w-0 items-center justify-between rounded-[7px] border border-[#ACACAC] bg-[#DDDDDD] px-3 py-[6px] sm:px-5",
-                          "font-poppins text-[12px] font-normal tracking-[0%] text-black",
-                          "outline-none transition-colors focus-visible:border-[#585858]",
-                          "aria-invalid:border-red-500",
-                          "disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100",
-                          className
+                          "cursor-pointer select-none truncate pr-9 caret-transparent",
+                          // 16px on phones stops iOS from zooming in on tap
+                          "text-base sm:text-sm",
+                          (disabled || readonly) && "cursor-not-allowed",
+                          className,
                         )}
-                      >
-                        {/* leading-[1.5] (not 100%) so letters like g, y, p are not clipped by truncate */}
-                        <span
-                          className={cn(
-                            "min-w-0 flex-1 truncate text-left leading-[1.5]",
-                            !displayValue && "text-[#585858]"
-                          )}
-                        >
-                          {!options?.length
-                            ? "No options available"
-                            : displayValue || placeholder}
-                        </span>
-                        <Chevron className="ml-2 h-4 w-4 shrink-0 text-black" />
-                      </button>
+                      />
                     </FormControl>
+                  )}
+                />
+                <ChevronDown
+                  className={cn(
+                    "pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-transform",
+                    open && "rotate-180",
                   )}
                 />
 
@@ -160,31 +179,32 @@ const FormCombobox = ({
                   <PopoverContent
                     align="start"
                     sideOffset={4}
-                    className="max-w-[calc(100vw-1rem)] overflow-hidden rounded-[7px] border border-[#ACACAC] bg-[#DDDDDD] p-0 shadow-none"
+                    
+                    className="max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border border-zinc-200 bg-[#efefef] p-0 shadow-lg"
                     style={{ width: width ? `${width}px` : undefined }}
                     onWheel={(e) => e.stopPropagation()}
                   >
-                    {/* If setSearch is passed, filtering is done by the parent (API),
-                        so cmdk's own local filtering is turned off */}
+                    {/* If setSearch is passed, the parent filters (API),
+                        so cmdk's local filtering is turned off */}
                     <Command
-                      className="bg-transparent"
+                      className="bg-[#efefef]"
                       shouldFilter={!setSearch}
                     >
                       {searchable && (
                         <CommandInput
                           placeholder="Search..."
-                          className="font-poppins text-[12px]"
+                          className="font-poppins text-base sm:text-[12px]"
                           onValueChange={(s) => setSearch?.(s)}
                         />
                       )}
                       <CommandList
-                        className="max-h-[min(300px,50dvh)] overflow-y-auto"
+                        className="max-h-[min(300px,45dvh)] overflow-y-auto overscroll-contain p-1"
                         onWheel={(e) => e.stopPropagation()}
                       >
-                        <CommandEmpty className="py-3 text-center font-poppins text-[12px] text-[#585858]">
-                          {!options?.length
-                            ? "No options available"
-                            : "No results found."}
+                        <CommandEmpty className="py-4 text-center font-poppins text-[12px] text-muted-foreground">
+                          {hasOptions
+                            ? "No results found."
+                            : "No options available"}
                         </CommandEmpty>
                         <CommandGroup className="p-0">
                           {(options || [])
@@ -205,16 +225,19 @@ const FormCombobox = ({
                                     setSearch?.("");
                                   }}
                                   className={cn(
-                                    // min-h (not a fixed height) so long labels wrap instead of being cut
-                                    "flex min-h-[30px] h-auto cursor-pointer select-none items-center gap-[9px] rounded-none px-3 py-[6px] sm:px-5",
-                                    "whitespace-normal break-words font-poppins text-[12px] font-normal leading-[1.3] tracking-[0%] text-black",
-                                    "first:rounded-t-[7px] last:rounded-b-[7px]",
-                                    "data-[selected=true]:bg-[#C4C4C4] data-[selected=true]:text-black",
-                                    isSelected &&
-                                      "bg-[#A6A6A6] data-[selected=true]:bg-[#A6A6A6]"
+                                    // taller rows on phones = easier to tap
+                                    "flex min-h-[40px] h-auto cursor-pointer select-none items-center justify-between gap-2 rounded-md px-3 py-2 sm:min-h-[32px] sm:py-1.5",
+                                    "whitespace-normal break-words  font-poppins text-[13px] font-normal leading-[1.3] text-black sm:text-[12px]",
+                                    "data-[selected=true]:bg-zinc-100 data-[selected=true]:text-black",
+                                    isSelected && "bg-zinc-100 font-medium",
                                   )}
                                 >
-                                  {option.label}
+                                  <span className="min-w-0 flex-1">
+                                    {option.label}
+                                  </span>
+                                  {isSelected && (
+                                    <Check className="size-4 shrink-0 text-black" />
+                                  )}
                                 </CommandItem>
                               );
                             })}
@@ -233,7 +256,8 @@ const FormCombobox = ({
                 title={`Add ${label ?? "option"}`}
                 disabled={disabled || readonly}
                 onClick={onAdd}
-                className="flex size-[35px] shrink-0 items-center justify-center rounded-[7px] border border-[#ACACAC] bg-[#DDDDDD] text-black transition-colors hover:bg-[#C4C4C4] disabled:cursor-not-allowed disabled:bg-gray-100"
+                // aspect-square + stretch = same height as the input, square shape
+                className="flex aspect-square shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus className="size-4" />
               </button>
@@ -249,20 +273,21 @@ const FormCombobox = ({
               style={{ gap: labelInlineGap ?? "10px" }}
             >
               {label && (
-                <FormLabel className={cn("shrink-0", labelClassName)}>
+                <FormLabel className={cn("shrink-0", labelClasses)}>
                   {labelContent}
                 </FormLabel>
               )}
-              <div className="min-w-0 flex-1">{combobox}</div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                {combobox}
+                <FormMessage className="text-[12px]" />
+              </div>
             </FormItem>
           );
         }
 
         return (
           <FormItem className="flex min-h-[63px] w-full max-w-[508px] flex-col gap-[10px] space-y-0">
-            {label && (
-              <FormLabel className={labelClassName}>{labelContent}</FormLabel>
-            )}
+            {label && <FormLabel className={labelClasses}>{labelContent}</FormLabel>}
             {combobox}
             {description && <FormDescription>{description}</FormDescription>}
             <FormMessage className="text-[12px]" />

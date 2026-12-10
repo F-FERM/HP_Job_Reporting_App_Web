@@ -1,11 +1,17 @@
 import {
+  AuthSession,
+  hasModuleAccess,
+  MODULES,
+  ModuleKey,
+} from "@/src/hooks/usePermissions";
+import {
   BarChart3,
-  Building2,
   ClipboardList,
-  Palette,
-  ShieldCheck,
+  LocateFixedIcon,
+  User,
+  UserGroup,
   Users,
-  type LucideIcon,
+  type LucideIcon
 } from "lucide-react";
 
 export interface NavItem {
@@ -13,6 +19,7 @@ export interface NavItem {
   heading?: string;
   url: string;
   icon: LucideIcon;
+  module: ModuleKey;
 }
 
 export interface NavSection {
@@ -25,10 +32,11 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Modules",
     items: [
-       { title: "Customer", heading: "Customer", url: "/customer", icon: Users },
-      { title: "Job Form", heading: "Job Form", url: "/job-form", icon: ClipboardList },
-      { title: "Reports", heading: "Reports", url: "/reports", icon: BarChart3 },
-     
+      { title: "Customer", heading: "Customer", url: "/job-reporting/customer", icon: Users, module: MODULES.CUSTOMER },
+      { title: "Job Form", heading: "Job Form", url: "/job-reporting/job-entry", icon: ClipboardList, module: MODULES.JOB_ENTRY_FORM },
+      { title: "Job Names", heading: "Job Names", url: "/job-reporting/job-name", icon: User, module: MODULES.JOB_NAME },
+      { title: "Location", heading: "Location", url: "/job-reporting/location", icon: LocateFixedIcon, module: MODULES.LOCATION },
+      { title: "Reports", heading: "Reports", url: "/reports", icon: BarChart3, module: MODULES.REPORT },
     ],
   },
 ];
@@ -37,9 +45,17 @@ export const ALL_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
 
 
 export const SETTINGS_ITEMS: NavItem[] = [
-  { title: "User Group", url: "/settings/company", icon: Building2 },
-
+  { title: "User Group", url: "/job-reporting/settings/user-group", icon: UserGroup, module: MODULES.PRIVILEGE },
+  { title: "Users", url: "/job-reporting/settings/user", icon: Users, module: MODULES.USER },
 ];
 
 export const isActive = (pathname: string, url: string) =>
   pathname === url || pathname.startsWith(url + "/");
+
+export const getDefaultAuthorizedRoute = (
+  session: AuthSession,
+): string | null => {
+  const candidates = [...ALL_ITEMS, ...SETTINGS_ITEMS];
+  const match = candidates.find((item) => hasModuleAccess(session, item.module));
+  return match?.url ?? null;
+};
