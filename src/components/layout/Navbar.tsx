@@ -1,14 +1,16 @@
 "use client";
 
+import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import { IconSettings } from "@tabler/icons-react";
 import { LogOut, Menu, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
 import Logo from "./Logo";
 import { SETTINGS_ITEMS } from "./NavConfig";
 
 interface NavbarProps {
-  title: string;
+  title: ReactNode;
   onOpenMobile: () => void;
   userName?: string;
   userRole?: string;
@@ -25,10 +27,18 @@ export default function Navbar({
   onOpenProfile,
 }: NavbarProps) {
   const router = useRouter();
+  const session = useAuthSession();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const visibleSettingsItems = useMemo(() => {
+    if (!session.isLoaded) return [];
+    return SETTINGS_ITEMS.filter((item) =>
+      hasModuleAccess(session, item.module),
+    );
+  }, [session]);
 
   // Close dropdowns on outside click / touch / Escape
   useEffect(() => {
@@ -58,7 +68,7 @@ export default function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] sm:gap-4 sm:px-[25px]">
+    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] pt-[max(10px,env(safe-area-inset-top))] sm:gap-4 sm:px-[25px]">
       {/* Mobile menu trigger: hamburger only on phones, logo returns from sm up */}
       <button
         type="button"
@@ -69,71 +79,87 @@ export default function Navbar({
         <span className="hidden sm:block">
           <Logo height={28} />
         </span>
-        <Menu size={24} className="text-[#0d85cc]" />
+        <Menu size={24} className="text-primary" />
       </button>
 
       <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold uppercase tracking-wide text-black sm:flex-none sm:text-xl md:mr-4">
         {title}
       </h1>
 
-      {/* Right: Settings and Profile */}
+      {/* Right: Install App, Settings, and Profile */}
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-5 md:gap-8">
-        {/* Settings */}
-        <div className="relative" ref={settingsRef}>
-          <button
-            type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-[#0d85cc] hover:text-white"
-            onClick={() => {
-              setSettingsOpen((p) => !p);
-              setProfileOpen(false);
-            }}
-            aria-label="Settings"
-            aria-expanded={settingsOpen}
-          >
-            <IconSettings size={24} className="cursor-pointer" />
-          </button>
+        <InstallAppButton variant="navbar" />
 
-          {settingsOpen && (
-            <div
-              className="absolute right-0 top-full z-50 mt-2 rounded-xl border border-gray-100 bg-white p-2 shadow-xl"
-              style={{ minWidth: "140px", maxWidth: "calc(100vw - 1.5rem)" }}
+        {/* Settings */}
+        {visibleSettingsItems.length > 0 && (
+          <div className="relative" ref={settingsRef}>
+            <button
+              type="button"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-primary hover:text-white"
+              onClick={() => {
+                setSettingsOpen((p) => !p);
+                setProfileOpen(false);
+              }}
+              aria-label="Settings"
+              aria-haspopup="menu"
+              aria-expanded={settingsOpen}
             >
-              <div className="flex flex-row flex-wrap justify-center gap-1">
-                {SETTINGS_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => {
-                        router.push(item.url);
-                        setSettingsOpen(false);
-                      }}
-                      className="flex min-w-[64px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-gray-700 transition-colors duration-150 hover:bg-[#0d85cc] hover:text-white"
-                    >
-                      <Icon size={20} strokeWidth={1.5} />
-                      <span className="whitespace-nowrap text-xs font-medium">
-                        {item.title}
-                      </span>
-                    </button>
-                  );
-                })}
+              <IconSettings size={24} className="cursor-pointer" />
+            </button>
+
+            {settingsOpen && (
+              <div
+                role="menu"
+                aria-label="Settings"
+                // Narrower panel: 176px on phones, 192px from sm up, never wider than the screen
+                className="absolute right-0 top-full z-50 mt-2 w-[176px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-1.5 shadow-xl sm:w-[192px]"
+              >
+                <p className="px-3 pb-1.5 pt-1 text-xs font-semibold text-gray-400">
+                  Settings
+                </p>
+
+                {/* Scrolls inside the panel if the list is taller than the screen */}
+                <div className="flex max-h-[min(400px,70dvh)] flex-col overflow-y-auto overscroll-contain px-1.5">
+                  {visibleSettingsItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.title}
+                        type="button"
+                        role="menuitem"
+                        title={item.title}
+                        onClick={() => {
+                          router.push(item.url);
+                          setSettingsOpen(false);
+                        }}
+                        // taller rows on phones = easier to tap
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-gray-700 transition-colors duration-150 hover:bg-[#0E54C1] hover:text-white focus-visible:bg-[#0E54C1] focus-visible:text-white focus-visible:outline-none sm:py-2"
+                      >
+                        <Icon size={18} strokeWidth={1.5} className="shrink-0" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                          {item.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Profile pill */}
         <div className="relative" ref={profileRef}>
           <button
             type="button"
             aria-label="Profile menu"
+            aria-haspopup="menu"
             aria-expanded={profileOpen}
             onClick={() => {
               setProfileOpen((p) => !p);
               setSettingsOpen(false);
             }}
-            className="flex cursor-pointer items-center gap-2 rounded-full border border-transparent bg-white p-0 transition-all duration-200 hover:border-[#0d85cc] sm:gap-[10px] sm:border-[#E5E5E5] sm:p-[6px] sm:pr-2 sm:shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] sm:hover:shadow-md"
+            className="flex cursor-pointer items-center gap-2 rounded-full border border-transparent bg-white p-0 transition-all duration-200 hover:border-primary sm:gap-[10px] sm:border-[#E5E5E5] sm:p-[6px] sm:pr-2 sm:shadow-[0_2px_12px_0_rgba(0,0,0,0.10)] sm:hover:shadow-md"
           >
             {/* Name + role: hidden on phones so only the avatar shows */}
             <div className="hidden flex-col gap-[2px] pl-3 text-left sm:flex">
@@ -145,13 +171,17 @@ export default function Navbar({
               </p>
             </div>
 
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d85cc] sm:h-10 sm:w-10">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary sm:h-10 sm:w-10">
               <User size={20} color="#FFFFFF" strokeWidth={1.8} />
             </div>
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-xl">
+            <div
+              role="menu"
+              aria-label="Profile"
+              className="absolute right-0 top-full z-50 mt-2 min-w-[160px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-xl"
+            >
               {/* Name/role shown here on phones, where the pill hides them */}
               <div className="mb-1 border-b border-gray-100 px-4 pb-2 sm:hidden">
                 <p className="truncate text-sm font-bold uppercase text-gray-900">
@@ -162,7 +192,7 @@ export default function Navbar({
                 </p>
               </div>
 
-              <button
+              {/* <button
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
@@ -172,9 +202,10 @@ export default function Navbar({
               >
                 <User size={16} />
                 <span>Profile</span>
-              </button>
+              </button> */}
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   setProfileOpen(false);
                   onLogout?.();

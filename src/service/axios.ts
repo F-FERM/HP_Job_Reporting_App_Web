@@ -1,5 +1,9 @@
 import axios from "axios";
 import { LocalStorage } from "../utility/localStorage";
+import {
+  clearAuthSession,
+  persistAuthSession,
+} from "../utility/persistAuthSession";
 
 
 
@@ -68,7 +72,8 @@ axiosInstance.interceptors.response.use(
       const refreshToken = LocalStorage.getItem("refreshToken");
 
       if (!refreshToken) {
-        LocalStorage.clear();
+        isRefreshing = false;
+        clearAuthSession();
         return Promise.reject(error);
       }
 
@@ -80,8 +85,7 @@ axiosInstance.interceptors.response.use(
         const { accessToken, refreshToken: newRefreshToken } =
           response.data.tokens;
 
-        LocalStorage.setItem("access_token", accessToken);
-        LocalStorage.setItem("refreshToken", newRefreshToken);
+        persistAuthSession(accessToken, newRefreshToken);
 
         axiosInstance.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
@@ -93,7 +97,7 @@ axiosInstance.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         isRefreshing = false;
-        LocalStorage.clear();
+        clearAuthSession();
         window.location.href = "/login";
         return Promise.reject(refreshError);
       }
