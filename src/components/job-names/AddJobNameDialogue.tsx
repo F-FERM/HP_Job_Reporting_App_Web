@@ -15,6 +15,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { CreatedOption } from "@/src/api/customer/hooks/create.hook";
 import { ListJobNamesByIdApi } from "@/src/api/job-names/api/getById";
 import { useAddJobNames } from "@/src/api/job-names/hooks/create.hook";
 import { useEditJobNames } from "@/src/api/job-names/hooks/update.hook";
@@ -43,6 +44,7 @@ interface AddJobNameDialogProps {
   isEdit?: boolean;
   jobNameId?: string;
   jobName?: JobNames | null;
+  onCreated?: (jobName: CreatedOption) => void;
 }
 
 export function AddJobNameDialog({
@@ -51,6 +53,7 @@ export function AddJobNameDialog({
   isEdit = false,
   jobNameId,
   jobName,
+  onCreated,
 }: AddJobNameDialogProps) {
   const form = useForm<JobNameFormData>({
     resolver: zodResolver(formSchema),
@@ -66,6 +69,7 @@ export function AddJobNameDialog({
   const { mutate: AddJobName, isPending } = useAddJobNames({
     form,
     onOpenChange,
+    onCreated,
   });
   const { mutate: EditJobName, isPending: EditPending } = useEditJobNames({
     form,

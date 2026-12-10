@@ -9,12 +9,16 @@ import { AddJobNamesApi } from "../api/create";
 import { JobNameFormData } from "@/src/components/job-names/AddJobNameDialogue";
 
 
+import { CreatedOption, extractCreated } from "@/src/api/customer/hooks/create.hook";
+
 export const useAddJobNames = ({
   form,
   onOpenChange,
+  onCreated,
 }: {
   form: UseFormReturn<JobNameFormData>;
   onOpenChange: (open: boolean) => void;
+  onCreated?: (item: CreatedOption) => void;
 }) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -22,9 +26,11 @@ export const useAddJobNames = ({
       return await AddJobNamesApi(value);
     },
 
-    onSuccess: (_data: { api_id: number }) => {
+    onSuccess: (data: unknown, variables) => {
       toast.success("Job Name created successfully");
       queryClient.invalidateQueries({ queryKey: ["jobnameList"] });
+      const created = extractCreated(data, variables.name);
+      if (created) onCreated?.(created);
       form.reset();
       onOpenChange(false);
     },

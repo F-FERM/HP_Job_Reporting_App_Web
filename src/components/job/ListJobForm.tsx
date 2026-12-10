@@ -5,7 +5,6 @@ import { useDeleteJobForm } from "@/src/api/job-form/hooks/delete.hook";
 import { Button } from "@/src/components/ui/button";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import jobFormIcon from "../../../public/logo/logo.png";
 import {
   CalendarDays,
   ExternalLink,
@@ -15,7 +14,9 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { ReactNode, startTransition, useEffect, useState } from "react";
+import jobFormIcon from "../../../public/logo/logo.png";
 
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { ConfirmationDialog } from "../common/ConfirmationDialogue";
@@ -26,11 +27,19 @@ import SearchBar from "../common/Searchbar";
 import ErrorHandling from "../Error/ErrorHandling";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AddJobFormDialog } from "./AddJobFormDialogue";
-
 import JobFormCardSkeleton from "./JobFormSkeletonLoading";
-import { useRouter } from "next/navigation";
+import {
+  formatAmount,
+  grandTotalOf,
+  itemName,
+  jobLabelOf,
+  savedItemFigures,
+} from "../../utility/JobForm";
 
-const MAX_VISIBLE_JOB_NAMES = 3;
+// kept so existing imports of formatAmount from this file still work
+export { formatAmount };
+
+const MAX_VISIBLE_ITEMS = 3;
 const EDIT_LOCK_MS = 24 * 60 * 60 * 1000;
 
 const isJobEditLocked = (job: JobForm, nowMs: number | null) => {
@@ -41,12 +50,6 @@ const isJobEditLocked = (job: JobForm, nowMs: number | null) => {
   if (Number.isNaN(submittedMs)) return false;
   return nowMs - submittedMs >= EDIT_LOCK_MS;
 };
-
-export const formatAmount = (n?: number) =>
-  (n ?? 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
 const formatDate = (d?: string) =>
   d ? new Date(d).toLocaleDateString("en-IN") : "-";
@@ -71,7 +74,8 @@ function ListJobForms() {
   const { canCreate, canRead, canUpdate, canDelete, isLoaded, hasAccess } =
     usePermissions(MODULES.JOB_ENTRY_FORM);
   const [query, setQuery] = useState("");
-const router = useRouter();
+  const router = useRouter();
+
   // pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
@@ -130,7 +134,7 @@ const router = useRouter();
   const handleConfirmDelete = () => {
     if (!jobToDelete) return;
     DeleteJobForm(
-      { id: jobToDelete._id, job: jobToDelete.jobCode },
+      { id: jobToDelete._id, job: jobLabelOf(jobToDelete) },
       { onSuccess: () => setJobToDelete(null) },
     );
   };
@@ -165,8 +169,6 @@ const router = useRouter();
             : []
         }
       />
-
-    
 
       {!isLoaded ? (
         <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -220,33 +222,35 @@ const router = useRouter();
               }`}
             >
               {jobs.map((j) => {
-                const jobNames = j.jobNamesSnapshot?.length
-                  ? j.jobNamesSnapshot
-                  : (j.jobNameIds ?? []).map((x) => x.name);
-                const visibleNames = jobNames.slice(0, MAX_VISIBLE_JOB_NAMES);
-                const hiddenNames = jobNames.slice(MAX_VISIBLE_JOB_NAMES);
+                const items = j.items ?? [];
+                const visibleItems = items.slice(0, MAX_VISIBLE_ITEMS);
+                const hiddenCount = items.length - visibleItems.length;
                 const customerName =
                   j.customerNameSnapshot || j.customerId?.name || "-";
                 const locationName =
                   j.locationNameSnapshot || j.locationId?.name || "-";
+                const lpoNumbers = Array.from(
+                  new Set(items.map((it) => it.lpoNumber).filter(Boolean)),
+                ).join(", ");
                 const imageUrl = j.hardCopyImageUrls?.[0];
                 const editLocked = isJobEditLocked(j, nowMs);
+                const label = jobLabelOf(j);
 
                 return (
                   <article
                     key={j._id}
                     className="flex min-h-[220px] min-w-0 flex-col gap-[8px] rounded-[10px] border border-[#A8A8A8] bg-[#EFEFEF] pb-[13px] pl-[15px] pr-[14px] pt-[14px] font-poppins transition-colors hover:border-[#585858]"
                   >
-                    {/* Top: code + date, customer, actions */}
+                    {/* Top: date + item count, customer, actions */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-col gap-[5px]">
                         <div className="flex flex-wrap items-center gap-[6px]">
-                          <span className="inline-flex h-[13px] w-fit max-w-full items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
-                            <span className="truncate">{j.jobCode}</span>
-                          </span>
                           <span className="inline-flex items-center gap-1 text-[10px] leading-none text-[#848484]">
                             <CalendarDays className="size-[11px] shrink-0" />
                             {formatDate(j.date)}
+                          </span>
+                          <span className="inline-flex h-[15px] items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
+                            {items.length} {items.length === 1 ? "item" : "items"}
                           </span>
                         </div>
                         <h3
@@ -266,8 +270,12 @@ const router = useRouter();
                                   type="button"
                                   variant="editicon"
                                   size="icon"
-                                  aria-label={`View ${j.jobCode}`}
-                                  onClick={() => router.push(`/job-reporting/job-entry/${j._id}`)}
+                                  aria-label={`View ${label}`}
+                                  onClick={() =>
+                                    router.push(
+                                      `/job-reporting/job-entry/${j._id}`,
+                                    )
+                                  }
                                 >
                                   <Eye className="size-4" />
                                 </Button>
@@ -296,7 +304,7 @@ const router = useRouter();
                                         type="button"
                                         variant="editicon"
                                         size="icon"
-                                        aria-label={`Edit ${j.jobCode}`}
+                                        aria-label={`Edit ${label}`}
                                         disabled={editLocked}
                                         onClick={() => {
                                           if (!editLocked) setJobToEdit(j);
@@ -322,7 +330,7 @@ const router = useRouter();
                                     <Button
                                       type="button"
                                       variant="deleteicon"
-                                      aria-label={`Delete ${j.jobCode}`}
+                                      aria-label={`Delete ${label}`}
                                       onClick={() => setJobToDelete(j)}
                                     >
                                       <Trash2 className="size-4" />
@@ -337,53 +345,59 @@ const router = useRouter();
                       </div>
                     </div>
 
-                    {/* Job names */}
-                    {jobNames.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-[6px]">
-                        {visibleNames.map((n, idx) => (
-                          <span
-                            key={`${n}-${idx}`}
-                            className="inline-flex max-w-full items-center truncate rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 py-[2px] text-[10px] leading-none text-[#585858]"
+                    {/* Items preview: code + job name + total */}
+                    {items.length > 0 && (
+                      <ul className="flex flex-col gap-[6px]">
+                        {visibleItems.map((it, idx) => (
+                          <li
+                            key={`${it.jobCode}-${idx}`}
+                            className="flex min-w-0 items-center gap-2"
                           >
-                            <span className="truncate">{n}</span>
-                          </span>
+                            <span className="inline-flex h-[18px] max-w-[45%] shrink-0 items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
+                              <span className="truncate">{it.jobCode}</span>
+                            </span>
+                            <span
+                              className="min-w-0 flex-1 truncate text-[12px] text-[#6B6B6B]"
+                              title={itemName(it)}
+                            >
+                              {itemName(it) || "-"}
+                            </span>
+                            <span className="shrink-0 text-[12px] font-medium text-black">
+                              {formatAmount(savedItemFigures(it).total)}
+                            </span>
+                          </li>
                         ))}
-                        {hiddenNames.length > 0 && (
-                          <span
-                            className="inline-flex items-center rounded-full border border-[#ACACAC] px-2 py-[2px] text-[10px] leading-none text-[#585858]"
-                            title={hiddenNames.join(", ")}
+                        {hiddenCount > 0 && (
+                          <li
+                            className="text-[11px] text-[#848484]"
+                            title={items
+                              .slice(MAX_VISIBLE_ITEMS)
+                              .map((it) => it.jobCode)
+                              .join(", ")}
                           >
-                            +{hiddenNames.length}
-                          </span>
+                            +{hiddenCount} more {hiddenCount === 1 ? "item" : "items"}
+                          </li>
                         )}
-                      </div>
+                      </ul>
                     )}
 
                     {/* Details */}
                     <div className="grid grid-cols-2 gap-x-3 gap-y-[8px] border-t border-[#BDBDBD] pt-[8px]">
                       <DetailItem label="Location" value={locationName} />
-                      <DetailItem label="LPO No" value={j.lpoNumber} />
                       <DetailItem label="Book Serial No" value={j.bookSerialNo} />
-                      <DetailItem label="Win No" value={j.winNumber} />
+                      <div className="col-span-2 min-w-0">
+                        <DetailItem label="LPO No" value={lpoNumbers} />
+                      </div>
                     </div>
-
-                    {j.remark && (
-                      <p
-                        className="line-clamp-2 break-words text-[12px] leading-[1.3] text-[#6B6B6B]"
-                        title={j.remark}
-                      >
-                        {j.remark}
-                      </p>
-                    )}
 
                     {/* Footer */}
                     <div className="mt-auto flex items-end justify-between gap-2 border-t border-[#BDBDBD] pt-[6px]">
                       <div className="flex min-w-0 flex-col">
                         <p className="text-[10px] uppercase leading-[1.3] text-[#848484]">
-                          Amount
+                          Grand Total
                         </p>
                         <p className="truncate text-[14px] font-semibold leading-[1.3] text-black">
-                          {formatAmount(j.amount)}
+                          {formatAmount(grandTotalOf(j))}
                         </p>
                       </div>
 
@@ -392,7 +406,7 @@ const router = useRouter();
                           href={imageUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#585858] underline-offset-2 hover:underline"
+                          className="inline-flex shrink-0 items-center gap-1 py-1 text-[11px] font-medium text-[#585858] underline-offset-2 hover:underline"
                         >
                           <ExternalLink className="size-[13px]" />
                           Hard copy
@@ -439,7 +453,9 @@ const router = useRouter();
         open={!!jobToDelete && canDelete}
         onOpenChange={handleConfirmDialogClose}
         onConfirm={handleConfirmDelete}
-        message={`Are you sure you want to delete job "${jobToDelete?.jobCode}"?`}
+        message={`Are you sure you want to delete job "${
+          jobToDelete ? jobLabelOf(jobToDelete) : ""
+        }"?`}
         isPending={isPending}
       />
     </div>

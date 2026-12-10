@@ -22,6 +22,7 @@ import { AddLocationsPayload } from "@/src/interfaces/locations/create.type";
 import FormInput from "../form/FormInput";
 import { LoadingButton } from "../ui/LoadinButton";
 import { Location } from "@/src/interfaces/locations/getAll.type";
+import { CreatedOption } from "@/src/api/customer/hooks/create.hook";
 import { ListLocationByIdApi } from "@/src/api/location/api/getById";
 import { useAddLocation } from "@/src/api/location/hooks/create.hook";
 import { useEditLocation } from "@/src/api/location/hooks/update.hook";
@@ -45,6 +46,7 @@ interface AddLocationDialogProps {
   isEdit?: boolean;
   locationId?: string;
   location?: Location | null;
+  onCreated?: (location: CreatedOption) => void;
 }
 
 export function AddLocationDialog({
@@ -53,6 +55,7 @@ export function AddLocationDialog({
   isEdit = false,
   locationId,
   location,
+  onCreated,
 }: AddLocationDialogProps) {
   const form = useForm<LocationFormData>({
     resolver: zodResolver(formSchema),
@@ -68,6 +71,7 @@ export function AddLocationDialog({
   const { mutate: AddLocation, isPending } = useAddLocation({
     form,
     onOpenChange,
+    onCreated,
   });
   const { mutate: EditLocation, isPending: EditPending } = useEditLocation({
     form,

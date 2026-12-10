@@ -9,12 +9,16 @@ import { AddLocationApi } from "../api/create";
 import { LocationFormData } from "@/src/components/location/AddLocationDialogue";
 
 
+import { CreatedOption, extractCreated } from "@/src/api/customer/hooks/create.hook";
+
 export const useAddLocation = ({
   form,
   onOpenChange,
+  onCreated,
 }: {
   form: UseFormReturn<LocationFormData>;
   onOpenChange: (open: boolean) => void;
+  onCreated?: (item: CreatedOption) => void;
 }) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -22,9 +26,11 @@ export const useAddLocation = ({
       return await AddLocationApi(value);
     },
 
-    onSuccess: (_data: { api_id: number }) => {
+    onSuccess: (data: unknown, variables) => {
       toast.success("Location created successfully");
       queryClient.invalidateQueries({ queryKey: ["locationList"] });
+      const created = extractCreated(data, variables.name);
+      if (created) onCreated?.(created);
       form.reset();
       onOpenChange(false);
     },

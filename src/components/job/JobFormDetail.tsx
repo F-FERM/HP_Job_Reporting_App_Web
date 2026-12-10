@@ -2,20 +2,20 @@
 
 import { ListJobFormByIdApi } from "@/src/api/job-form/api/getById";
 import { Button } from "@/src/components/ui/button";
-import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, ImageOff } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { ReactNode, useState } from "react";
 import NoPermission from "../common/NoPermission";
 import ErrorHandling from "../Error/ErrorHandling";
-
-const formatAmount = (n?: number) =>
-  (n ?? 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+import {
+  formatAmount,
+  itemName,
+  savedItemFigures,
+  sumFigures,
+} from "../../utility/JobForm";
 
 // 18 Nov 2026
 const formatDate = (d?: string) =>
@@ -66,6 +66,14 @@ function SectionTitle({ children }: { children: ReactNode }) {
     <h2 className="text-[13px] font-semibold uppercase tracking-wide text-black sm:text-[14px]">
       {children}
     </h2>
+  );
+}
+
+function Chip({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex max-w-full items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 py-[3px] text-[11px] leading-none text-[#585858]">
+      <span className="truncate">{children}</span>
+    </span>
   );
 }
 
@@ -158,6 +166,146 @@ function HardCopyPanel({ urls }: { urls: string[] }) {
   );
 }
 
+function ItemsSection({ job }: { job: JobForm }) {
+  const items = job.items ?? [];
+  const rows = items.map((it) => ({ it, fig: savedItemFigures(it) }));
+  const sums = sumFigures(rows.map((r) => r.fig));
+  const grand =
+    typeof job.finalTotalAmount === "number" ? job.finalTotalAmount : sums.grand;
+
+  if (items.length === 0) {
+    return (
+      <div className="rounded-[10px] border border-[#A8A8A8] bg-white px-4 py-8 text-center text-[12px] text-[#848484]">
+        No items
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Phones / small tablets: one card per item */}
+      <ul className="flex flex-col gap-2 md:hidden">
+        {rows.map(({ it, fig }, i) => (
+          <li
+            key={`${it.jobCode}-${i}`}
+            className="rounded-[10px] border border-[#A8A8A8] bg-white p-3"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-[6px]">
+                <span className="text-[10px] text-[#848484]">Item {i + 1}</span>
+                <span className="break-words text-[13px] font-semibold text-black">
+                  {it.jobCode || "-"}
+                </span>
+                {itemName(it) && <Chip>{itemName(it)}</Chip>}
+              </div>
+              <div className="flex shrink-0 flex-col items-end">
+                <span className="text-[10px] uppercase text-[#848484]">Total</span>
+                <span className="text-[14px] font-semibold text-black">
+                  {formatAmount(fig.total)}
+                </span>
+              </div>
+            </div>
+
+            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#E0E0E0] pt-2 text-[12px]">
+              <div className="min-w-0">
+                <dt className="text-[10px] uppercase text-[#848484]">LPO No.</dt>
+                <dd className="break-words text-black">{it.lpoNumber || "-"}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[10px] uppercase text-[#848484]">Amount</dt>
+                <dd className="text-black">{formatAmount(fig.amount)}</dd>
+              </div>
+              <div className="col-span-2 min-w-0">
+                <dt className="text-[10px] uppercase text-[#848484]">VAT</dt>
+                <dd className="text-black">
+                  {formatAmount(fig.vatAmount)}{" "}
+                  <span className="text-[#848484]">({fig.vatPercentage}%)</span>
+                </dd>
+              </div>
+              {it.remark && (
+                <div className="col-span-2 min-w-0">
+                  <dt className="text-[10px] uppercase text-[#848484]">Remark</dt>
+                  <dd className="break-words text-[#585858]">{it.remark}</dd>
+                </div>
+              )}
+            </dl>
+          </li>
+        ))}
+      </ul>
+
+      {/* Tablet / desktop: table */}
+      <div className="hidden overflow-x-auto rounded-[10px] border border-[#A8A8A8] bg-white md:block">
+        <table className="w-full min-w-[760px] border-collapse text-left text-[12px] lg:text-[13px]">
+          <thead className="bg-[#F5F5F5] text-[10px] uppercase tracking-wide text-[#848484]">
+            <tr>
+              <th className="px-3 py-2 font-semibold">#</th>
+              <th className="px-3 py-2 font-semibold">Job Code</th>
+              <th className="px-3 py-2 font-semibold">Job Name</th>
+              <th className="px-3 py-2 font-semibold">LPO No.</th>
+              <th className="px-3 py-2 font-semibold">Remark</th>
+              <th className="px-3 py-2 text-right font-semibold">Amount</th>
+              <th className="px-3 py-2 text-right font-semibold">VAT</th>
+              <th className="px-3 py-2 text-right font-semibold">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ it, fig }, i) => (
+              <tr
+                key={`${it.jobCode}-${i}`}
+                className="border-t border-[#E0E0E0] align-top"
+              >
+                <td className="px-3 py-2 text-[#848484]">{i + 1}</td>
+                <td className="px-3 py-2 font-medium text-black">
+                  {it.jobCode || "-"}
+                </td>
+                <td className="px-3 py-2">
+                  {itemName(it) ? <Chip>{itemName(it)}</Chip> : "-"}
+                </td>
+                <td className="px-3 py-2 text-black">{it.lpoNumber || "-"}</td>
+                <td className="max-w-[200px] break-words px-3 py-2 text-[#585858]">
+                  {it.remark || "-"}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 text-right text-black">
+                  {formatAmount(fig.amount)}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 text-right text-black">
+                  {formatAmount(fig.vatAmount)}
+                  <span className="ml-1 text-[#848484]">
+                    ({fig.vatPercentage}%)
+                  </span>
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-black">
+                  {formatAmount(fig.total)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Totals */}
+      <div className="rounded-[10px] border border-[#A8A8A8] bg-white p-3 sm:ml-auto sm:w-[320px] sm:p-4">
+        <dl className="flex flex-col gap-2 text-[12px] sm:text-[13px]">
+          <div className="flex items-center justify-between gap-3 text-[#585858]">
+            <dt>Subtotal</dt>
+            <dd>{formatAmount(sums.subtotal)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 text-[#585858]">
+            <dt>VAT</dt>
+            <dd>{formatAmount(sums.vat)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-[#D5D5D5] pt-2 text-black">
+            <dt className="font-semibold">Grand Total</dt>
+            <dd className="text-[15px] font-semibold sm:text-[16px]">
+              {formatAmount(grand)}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
 function DetailSkeleton() {
   return (
     <div
@@ -167,11 +315,22 @@ function DetailSkeleton() {
       <div className="h-[52px] animate-pulse bg-[#D9D9D9] sm:h-[60px]" />
       <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
         <div className="flex flex-col gap-3">
-          {Array.from({ length: 9 }).map((_, i) => (
-            <div key={i} className="h-5 w-full animate-pulse rounded bg-[#D9D9D9]" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-5 w-full animate-pulse rounded bg-[#D9D9D9]"
+            />
           ))}
         </div>
         <div className="aspect-[4/3] w-full animate-pulse rounded-[10px] bg-[#D9D9D9]" />
+      </div>
+      <div className="flex flex-col gap-2 px-4 pb-6 sm:px-6">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-12 w-full animate-pulse rounded bg-[#D9D9D9]"
+          />
+        ))}
       </div>
     </div>
   );
@@ -207,9 +366,9 @@ export default function JobFormDetail() {
 
   const customerName = job?.customerNameSnapshot || job?.customerId?.name;
   const locationName = job?.locationNameSnapshot || job?.locationId?.name;
-  const jobNames = job?.jobNamesSnapshot?.length
-    ? job.jobNamesSnapshot
-    : (job?.jobNameIds ?? []).map((x) => x.name);
+  const codes = (job?.items ?? []).map((it) => it.jobCode).filter(Boolean);
+  const headerCode =
+    codes.length > 1 ? `${codes[0]} +${codes.length - 1}` : codes[0] ?? "";
 
   return (
     <div className="flex flex-col gap-3 font-poppins lg:px-2">
@@ -238,68 +397,62 @@ export default function JobFormDetail() {
           {/* Header bar */}
           <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-primary px-4 py-3 sm:px-6 sm:py-4">
             <h1 className="min-w-0 truncate text-[13px] font-semibold uppercase tracking-wide text-white sm:text-[16px]">
-              Job Record <span className="mx-1 text-white/60">/</span>{" "}
-              {job.jobCode}
+              Job Record
+              {headerCode && (
+                <>
+                  <span className="mx-1 text-white/60">/</span> {headerCode}
+                </>
+              )}
             </h1>
-            {/* <span className="inline-flex shrink-0 items-center rounded-full border border-[#0EA300] bg-[#E6F7E1] px-3 py-[3px] text-[10px] font-semibold uppercase tracking-wide text-[#0EA300] sm:text-[11px]">
-              Read only
-            </span> */}
+            <span className="shrink-0 text-[12px] font-semibold text-white sm:text-[14px]">
+              {formatAmount(
+                typeof job.finalTotalAmount === "number"
+                  ? job.finalTotalAmount
+                  : sumFigures((job.items ?? []).map(savedItemFigures)).grand,
+              )}
+            </span>
           </header>
 
           {/* Body */}
-          <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
-            {/* Left: form details */}
-            <section className="flex min-w-0 flex-col gap-2">
-              <SectionTitle>Form Details</SectionTitle>
-              <dl className="flex flex-col">
-                <Row label="Date">{formatDate(job.date)}</Row>
-                <Row label="Job Code">{job.jobCode}</Row>
-                <Row label="Job Name">
-                  {jobNames.length > 0 && (
-                    <span className="flex flex-wrap gap-[6px]">
-                      {jobNames.map((n, i) => (
-                        <span
-                          key={`${n}-${i}`}
-                          className="inline-flex max-w-full items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 py-[3px] text-[11px] leading-none text-[#585858]"
-                        >
-                          <span className="truncate">{n}</span>
-                        </span>
-                      ))}
-                    </span>
+          <div className="flex flex-col gap-6 p-4 sm:p-6 lg:gap-8">
+            <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+              {/* Left: form details */}
+              <section className="flex min-w-0 flex-col gap-2">
+                <SectionTitle>Form Details</SectionTitle>
+                <dl className="flex flex-col">
+                  <Row label="Date">{formatDate(job.date)}</Row>
+                  <Row label="Location">{locationName}</Row>
+                  <Row label="Customer Name">
+                    {customerName && (
+                      <span className="flex flex-col">
+                        <span>{customerName}</span>
+                        {job.customerId?.phone && (
+                          <span className="text-[11px] text-[#848484]">
+                            {job.customerId.phone}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </Row>
+                  <Row label="Book Serial No.">{job.bookSerialNo}</Row>
+                  <Row label="Items">{String(job.items?.length ?? 0)}</Row>
+                  {job.createdBy?.name && (
+                    <Row label="Created By">{job.createdBy.name}</Row>
                   )}
-                </Row>
-                <Row label="LPO No.">{job.lpoNumber}</Row>
-                <Row label="Customer Name">
-                  {customerName && (
-                    <span className="flex flex-col">
-                      <span>{customerName}</span>
-                      {job.customerId?.phone && (
-                        <span className="text-[11px] text-[#848484]">
-                          {job.customerId.phone}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </Row>
-                <Row label="Book Serial No.">{job.bookSerialNo}</Row>
-                <Row label="Amount">
-                  <span className="font-semibold">
-                    {formatAmount(job.amount)}
-                  </span>
-                </Row>
-                <Row label="Win Number">{job.winNumber}</Row>
-                <Row label="Location">{locationName}</Row>
-                {job.remark && <Row label="Remark">{job.remark}</Row>}
-                {job.createdBy?.name && (
-                  <Row label="Created By">{job.createdBy.name}</Row>
-                )}
-              </dl>
-            </section>
+                </dl>
+              </section>
 
-            {/* Right: hard copy */}
+              {/* Right: hard copy */}
+              <section className="flex min-w-0 flex-col gap-3">
+                <SectionTitle>Uploaded Hard Copy</SectionTitle>
+                <HardCopyPanel urls={job.hardCopyImageUrls ?? []} />
+              </section>
+            </div>
+
+            {/* Items */}
             <section className="flex min-w-0 flex-col gap-3">
-              <SectionTitle>Uploaded Hard Copy</SectionTitle>
-              <HardCopyPanel urls={job.hardCopyImageUrls ?? []} />
+              <SectionTitle>Job Items</SectionTitle>
+              <ItemsSection job={job} />
             </section>
           </div>
 

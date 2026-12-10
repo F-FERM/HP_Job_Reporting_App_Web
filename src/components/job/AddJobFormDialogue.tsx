@@ -4,15 +4,15 @@ import { Button } from "@/src/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/src/components/ui/dialog";
 import { Form } from "@/src/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { ListCustomerApi } from "@/src/api/customer/api/getAll";
@@ -25,70 +25,82 @@ import { ListLocationApi } from "@/src/api/location/api/getAll";
 import { AddJobFormPayload } from "@/src/interfaces/job-form/create.type";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 
+import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import {
+  calcItem,
+  DEFAULT_VAT,
+  formatAmount,
+  itemName,
+  sumFigures,
+} from "@/src/utility/JobForm";
+import { AddCustomerDialog } from "../customer/AddCustomerDialogue";
 import FormCombobox from "../form/FormCombobox";
-
 import FormInput from "../form/FormInput";
-import FormMultiSelectInput from "../form/FormMultiSelectInput";
+import { AddJobNameDialog } from "../job-names/AddJobNameDialogue";
+import { AddLocationDialog } from "../location/AddLocationDialogue";
 import { LoadingButton } from "../ui/LoadinButton";
 import FormImageUpload from "./FormImageUpload";
 
 const OPTIONS_LIMIT = 100;
 const MAX_IMAGES = 5;
 const MAX_IMAGE_MB = 5;
+const MAX_ITEMS = 20;
 
-const formSchema = z.object({
-  date: z.string().min(1, "Date is required"),
-  jobCode: z
+// ── Schema ──
+const text = (label: string, max = 50) =>
+  z
     .string()
     .trim()
-    .min(1, "Job code is required")
-    .max(50, "Job code must be at most 50 characters"),
-  jobNameIds: z.array(z.string()).min(1, "Select at least one job name"),
-  lpoNumber: z
-    .string()
-    .trim()
-    .min(1, "LPO number is required")
-    .max(50, "LPO number must be at most 50 characters"),
-  customerId: z.string().min(1, "Customer is required"),
-  bookSerialNo: z
-    .string()
-    .trim()
-    .min(1, "Book serial number is required")
-    .max(50, "Book serial number must be at most 50 characters"),
-  // FormInput type="number" stores a number ("" when empty)
-  amount: z.union([z.number(), z.literal("")]).superRefine((v, ctx) => {
+    .min(1, `${label} is required`)
+    .max(max, `${label} must be at most ${max} characters`);
+
+// FormInput type="number" stores a number ("" when empty)
+const num = (requiredMsg: string, check: (n: number) => string | null) =>
+  z.union([z.number(), z.literal("")]).superRefine((v, ctx) => {
     if (v === "") {
-      ctx.addIssue({ code: "custom", message: "Amount is required" });
+      ctx.addIssue({ code: "custom", message: requiredMsg });
       return;
     }
-    if (Number.isNaN(v) || v <= 0) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Enter a valid amount greater than 0",
-      });
-    }
-  }),
-  winNumber: z
-    .string()
-    .trim()
-    .min(1, "Win number is required")
-    .max(50, "Win number must be at most 50 characters"),
-  locationId: z.string().min(1, "Location is required"),
-  // uploaded image urls (see FormImageUpload)
-  hardCopyImageUrls: z
-    .array(z.string())
-    .min(1, "Upload at least one hard copy image")
-    .max(MAX_IMAGES, `You can add up to ${MAX_IMAGES} images`),
-  // the only optional field
+    const msg = Number.isNaN(v) ? "Enter a valid number" : check(v);
+    if (msg) ctx.addIssue({ code: "custom", message: msg });
+  });
+
+const itemSchema = z.object({
+  jobCode: text("Job code"),
+  jobNameId: z.string().min(1, "Job name is required"),
+  lpoNumber: text("LPO number"),
   remark: z
     .string()
     .max(250, "Remark must be at most 250 characters")
     .optional(),
+  amount: num("Amount is required", (n) =>
+    n > 0 ? null : "Enter an amount greater than 0",
+  ),
+  vatPercentage: num("VAT is required", (n) =>
+    n >= 0 && n <= 100 ? null : "VAT must be between 0 and 100",
+  ),
+});
+
+const formSchema = z.object({
+  date: z.string().min(1, "Date is required"),
+  locationId: z.string().min(1, "Location is required"),
+  customerId: z.string().min(1, "Customer is required"),
+  bookSerialNo: text("Book serial number"),
+  items: z
+    .array(itemSchema)
+    .min(1, "Add at least one item")
+    .max(MAX_ITEMS, `You can add up to ${MAX_ITEMS} items`),
+  hardCopyImageUrls: z
+    .array(z.string())
+    .min(1, "Upload at least one hard copy image")
+    .max(MAX_IMAGES, `You can add up to ${MAX_IMAGES} images`),
 });
 
 export type JobFormData = z.infer<typeof formSchema>;
+export type JobItemData = JobFormData["items"][number];
 
-// Local date as YYYY-MM-DD (toISOString would give the UTC date)
+// Local date as YYYY-MM-DD. Only call from effects / handlers,
+// never during render (Next.js blocks `new Date()` during prerender).
 const todayStr = () => {
   const d = new Date();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -96,38 +108,51 @@ const todayStr = () => {
   return `${d.getFullYear()}-${mm}-${dd}`;
 };
 
-const EMPTY_VALUES: JobFormData = {
-  date: "",
+const newItem = (): JobItemData => ({
   jobCode: "",
-  jobNameIds: [],
+  jobNameId: "",
   lpoNumber: "",
+  remark: "",
+  amount: "",
+  vatPercentage: DEFAULT_VAT,
+});
+
+// Render-safe defaults (date and initial item are filled in when the dialog opens
+// so useFieldArray never calls crypto.randomUUID() during prerender)
+const INITIAL_VALUES: JobFormData = {
+  date: "",
+  locationId: "",
   customerId: "",
   bookSerialNo: "",
-  amount: "",
-  winNumber: "",
-  locationId: "",
+  items: [],
   hardCopyImageUrls: [],
-  remark: "",
 };
 
 const getEmpty = (): JobFormData => ({
-  ...EMPTY_VALUES,
+  ...INITIAL_VALUES,
   date: todayStr(),
+  items: [newItem()],
+  hardCopyImageUrls: [],
 });
 
-// Turn a saved job into form values
+// Saved job -> form values (called from an effect)
 const toFormValues = (j: JobForm): JobFormData => ({
   date: j.date ? String(j.date).slice(0, 10) : todayStr(),
-  jobCode: j.jobCode ?? "",
-  jobNameIds: (j.jobNameIds ?? []).map((x) => x._id),
-  lpoNumber: j.lpoNumber ?? "",
+  locationId: j.locationId?._id ?? "",
   customerId: j.customerId?._id ?? "",
   bookSerialNo: j.bookSerialNo ?? "",
-  amount: typeof j.amount === "number" ? j.amount : "",
-  winNumber: j.winNumber ?? "",
-  locationId: j.locationId?._id ?? "",
+  items: j.items?.length
+    ? j.items.map((it) => ({
+        jobCode: it.jobCode ?? "",
+        jobNameId: it.jobNameId?._id ?? "",
+        lpoNumber: it.lpoNumber ?? "",
+        remark: it.remark ?? "",
+        amount: typeof it.amount === "number" ? it.amount : "",
+        vatPercentage:
+          typeof it.vatPercentage === "number" ? it.vatPercentage : DEFAULT_VAT,
+      }))
+    : [newItem()],
   hardCopyImageUrls: j.hardCopyImageUrls ?? [],
-  remark: j.remark ?? "",
 });
 
 // Unwrap either `{ data: JobForm }` or a direct `JobForm` response
@@ -140,7 +165,7 @@ const unwrapJobForm = (res: unknown): JobForm | undefined => {
     : undefined;
 };
 
-// id -> name pairs from a saved job (labels for the selected values in edit mode)
+// id -> name pairs from a saved job (labels for selected values in edit mode)
 const sourceLabels = (j: JobForm): [string, string][] => {
   const out: [string, string][] = [];
   if (j.customerId?._id) {
@@ -149,7 +174,9 @@ const sourceLabels = (j: JobForm): [string, string][] => {
   if (j.locationId?._id) {
     out.push([j.locationId._id, j.locationId.name || j.locationNameSnapshot]);
   }
-  (j.jobNameIds ?? []).forEach((x) => out.push([x._id, x.name]));
+  (j.items ?? []).forEach((it) => {
+    if (it.jobNameId?._id) out.push([it.jobNameId._id, itemName(it)]);
+  });
   return out;
 };
 
@@ -161,6 +188,26 @@ function useDebounce<T>(value: T, delay = 400) {
   }, [value, delay]);
   return debounced;
 }
+
+
+const COLS =
+  "grid-cols-[24px_minmax(120px,1fr)_minmax(250px,1.6fr)_minmax(120px,1fr)_minmax(150px,1.2fr)_minmax(100px,0.8fr)_minmax(72px,0.55fr)_minmax(110px,0.9fr)_36px]";
+const TABLE_MIN_W = "min-w-[1150px]";
+const GRID_GAP = "gap-x-4 gap-y-3";
+// absolute (sr-only) labels leave no flex gap behind
+const HIDE_ROW_LABELS = "[&_label]:sr-only";
+
+const HEADERS: { label: string; required?: boolean }[] = [
+  { label: "#" },
+  { label: "Job Code", required: true },
+  { label: "Job Name", required: true },
+  { label: "LPO Number", required: true },
+  { label: "Remark" },
+  { label: "Amount", required: true },
+  { label: "VAT %", required: true },
+  { label: "Total" },
+  { label: "" },
+];
 
 interface AddJobFormDialogProps {
   open: boolean;
@@ -180,10 +227,26 @@ export function AddJobFormDialog({
 }: AddJobFormDialogProps) {
   const form = useForm<JobFormData>({
     resolver: zodResolver(formSchema),
-    defaultValues: EMPTY_VALUES,
+    defaultValues: INITIAL_VALUES,
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "items",
   });
 
   const [imageUploading, setImageUploading] = useState(false);
+
+  // ── Quick-create permissions & nested dialog state ──
+  const { canCreate: canCreateLocation } = usePermissions(MODULES.LOCATION);
+  const { canCreate: canCreateCustomer } = usePermissions(MODULES.CUSTOMER);
+  const { canCreate: canCreateJobName } = usePermissions(MODULES.JOB_NAME);
+
+  const [addLocationOpen, setAddLocationOpen] = useState(false);
+  const [addCustomerOpen, setAddCustomerOpen] = useState(false);
+  const [addJobNameRowIndex, setAddJobNameRowIndex] = useState<number | null>(
+    null,
+  );
 
   // ── Dropdown search state ──
   const [customerSearch, setCustomerSearch] = useState("");
@@ -197,21 +260,21 @@ export function AddJobFormDialog({
   const { data: customersRes } = useQuery({
     queryKey: ["customerList", debCustomer],
     queryFn: () =>
-      ListCustomerApi({ page: 1, limit: 100, search: debCustomer }),
+      ListCustomerApi({ page: 1, limit: OPTIONS_LIMIT, search: debCustomer }),
     enabled: open,
     placeholderData: keepPreviousData,
   });
   const { data: locationsRes } = useQuery({
     queryKey: ["locationList", debLocation],
     queryFn: () =>
-      ListLocationApi({ page: 1, limit: 100, search: debLocation }),
+      ListLocationApi({ page: 1, limit: OPTIONS_LIMIT, search: debLocation }),
     enabled: open,
     placeholderData: keepPreviousData,
   });
   const { data: jobNamesRes } = useQuery({
     queryKey: ["jobnameList", debJobName],
     queryFn: () =>
-      ListJobNamesApi({ page: 1, limit: 100, search: debJobName }),
+      ListJobNamesApi({ page: 1, limit: OPTIONS_LIMIT, search: debJobName }),
     enabled: open,
     placeholderData: keepPreviousData,
   });
@@ -245,13 +308,12 @@ export function AddJobFormDialog({
     [jobFormData],
   );
 
-  // The saved job (API result wins over the list item)
   const editSource = useMemo<JobForm | null>(() => {
     if (!isEdit) return null;
     return fetchedJobForm ?? jobForm ?? null;
   }, [isEdit, fetchedJobForm, jobForm]);
 
- 
+  // ── Labels for selected ids (kept even when a search hides the option) ──
   const [labels, setLabels] = useState<Record<string, string>>({});
   const addLabels = useCallback((entries: [string, string][]) => {
     setLabels((prev) => {
@@ -286,7 +348,7 @@ export function AddJobFormDialog({
   }, [editSource]);
 
   const resolveLabel = (
-    id: string,
+    id: string | undefined,
     opts: { label: string; value: string }[],
   ) =>
     id
@@ -296,28 +358,35 @@ export function AddJobFormDialog({
         "")
       : "";
 
-  
-  const jobNameIds = form.watch("jobNameIds") ?? [];
-
-
- 
-  const jobNameLabels = jobNameIds.map((id) =>
-    resolveLabel(id, jobNameOptions),
+  // ── Live totals ──
+  const watchedItems = useWatch({ control: form.control, name: "items" }) ?? [];
+  const rowFigures = watchedItems.map((it) =>
+    calcItem(it?.amount, it?.vatPercentage),
   );
+  const totals = sumFigures(rowFigures);
 
-    const selectedCustomer = jobFormData?.customerId;
-  const customerLabel =
-    isEdit && selectedCustomer
-      ? ` ${selectedCustomer.name}`
-      : undefined;
+  // ── Add Item → scroll down to the new row and back to the first column ──
+  const rowsScrollRef = useRef<HTMLDivElement>(null);
+  const scrollToNew = useRef(false);
 
-       const selectedLocation = jobFormData?.locationId;
-  const locationLabel =
-    isEdit && selectedLocation
-      ? ` ${selectedLocation.name}`
-      : undefined;
+  const addItem = () => {
+    if (fields.length >= MAX_ITEMS) return;
+    scrollToNew.current = true;
+    append(newItem(), { shouldFocus: false });
+  };
 
-      
+  useEffect(() => {
+    if (!scrollToNew.current) return;
+    scrollToNew.current = false;
+    const last = fields[fields.length - 1];
+    if (!last) return;
+    rowsScrollRef.current?.scrollTo({ left: 0, behavior: "smooth" });
+    document
+      .getElementById(`job-item-${last.id}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [fields]);
+
+  // ── Save ──
   const { mutate: AddJobForm, isPending } = useAddJobForm({
     form,
     onOpenChange,
@@ -332,16 +401,17 @@ export function AddJobFormDialog({
   const handleSubmit = (data: JobFormData) => {
     const payload: AddJobFormPayload = {
       date: data.date,
-      jobCode: data.jobCode.trim(),
-      jobNameIds: data.jobNameIds,
-      lpoNumber: data.lpoNumber.trim(),
+      locationId: data.locationId,
       customerId: data.customerId,
       bookSerialNo: data.bookSerialNo.trim(),
-      amount: Number(data.amount),
-      winNumber: data.winNumber.trim(),
-      locationId: data.locationId,
+      items: data.items.map((it) => ({
+        jobCode: it.jobCode.trim(),
+        jobNameId: it.jobNameId,
+        lpoNumber: it.lpoNumber.trim(),
+        remark: (it.remark ?? "").trim(),
+        amount: Number(it.amount),
+      })),
       hardCopyImageUrls: data.hardCopyImageUrls,
-      remark: (data.remark ?? "").trim(),
     };
 
     if (isEdit) {
@@ -353,18 +423,26 @@ export function AddJobFormDialog({
 
   function onclose(value: boolean) {
     if (!value && saving) return; // don't close mid-save
+    if (
+      !value &&
+      (addLocationOpen || addCustomerOpen || addJobNameRowIndex !== null)
+    ) {
+      return;
+    }
     onOpenChange(value);
     if (!value) {
-      form.reset(getEmpty());
+      form.reset(INITIAL_VALUES);
       setImageUploading(false);
       setCustomerSearch("");
       setLocationSearch("");
       setJobNameSearch("");
+      setAddLocationOpen(false);
+      setAddCustomerOpen(false);
+      setAddJobNameRowIndex(null);
     }
   }
 
   // Edit: fill instantly from the list item, then once from the API result.
-  // (Never again after that, so user changes / new photos are not overwritten.)
   const hydrated = useRef<"" | "list" | "api">("");
   useEffect(() => {
     if (!open) hydrated.current = "";
@@ -385,7 +463,7 @@ export function AddJobFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isEdit, fetchedJobForm, jobForm]);
 
-  // Add: always start empty
+  // Add: start empty with today's date (effect => prerender-safe)
   useEffect(() => {
     if (open && !isEdit) form.reset(getEmpty());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -393,182 +471,426 @@ export function AddJobFormDialog({
 
   const waitingForData = isEdit && !jobForm && isFetching && !jobFormData;
 
+  const itemsError =
+    form.formState.errors.items?.root?.message ??
+    form.formState.errors.items?.message;
+
+  const labelCls = "text-[12px] font-medium text-black sm:text-[14px]";
+
   return (
-    <Dialog open={open} onOpenChange={onclose}>
-      <DialogContent
-        aria-describedby={undefined}
-        className="
-          max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)]
-          gap-0 overflow-y-auto overscroll-contain rounded-[16px] border-0 bg-[#EFEFEF] p-4 font-poppins
-          sm:w-[calc(100%-3rem)] sm:max-w-[520px] sm:rounded-[20px] sm:p-6
-        "
-      >
-        <DialogHeader className="border-b border-[#D5D5D5] pb-3 text-left">
-          <DialogTitle className="text-[14px] font-semibold text-black sm:text-[16px]">
-            {isEdit ? "Edit Job" : "Add New Job"}
-          </DialogTitle>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={onclose}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="
+            flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] flex-col
+            gap-0 overflow-hidden rounded-[16px] border-0 bg-[#EFEFEF] p-0 font-poppins
+            sm:max-h-[90dvh] sm:w-[calc(100%-3rem)] sm:max-w-[640px] sm:rounded-[20px]
+            md:max-w-[760px] lg:max-w-[980px] xl:max-w-[1180px]
+          "
+        >
+          <DialogHeader className="shrink-0 border-b border-[#D5D5D5] px-4 pb-3 pt-4 pr-12 text-left sm:px-6 sm:pt-5">
+            <DialogTitle className="text-[14px] font-semibold text-black sm:text-[16px]">
+              {isEdit ? "Edit Job" : "Add New Job"}
+            </DialogTitle>
+          </DialogHeader>
 
-        {waitingForData ? (
-          <div className="mt-4 flex flex-col gap-4" aria-busy="true">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="flex flex-col gap-[10px]">
-                <div className="h-3 w-28 animate-pulse rounded bg-[#D9D9D9]" />
-                <div className="h-9 w-full animate-pulse rounded-md bg-[#D9D9D9]" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(handleSubmit)}
-              className="mt-4 flex flex-col gap-4"
-              noValidate
+          {waitingForData ? (
+            <div
+              className="flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6"
+              aria-busy="true"
             >
-              {/* One field per row on every screen size */}
-              <FormInput
-                type="date"
-                label="Date"
-                name="date"
-                placeholder="Select date"
-                value={form.watch("date")}
-                required
-              />
-
-              <FormInput
-                type="text"
-                label="Job Code"
-                name="jobCode"
-                placeholder="Enter job code"
-                value={form.watch("jobCode")}
-                required
-              />
-
-              <FormCombobox
-                name="customerId"
-                label="Customer Name"
-                placeholder="Select Or Search"
-                options={customerOptions}
-                value={form.watch("customerId") ?? ""}
-                onChange={(v) =>
-                  form.setValue("customerId", v, { shouldValidate: true })
-                }
-                setSearch={setCustomerSearch}
-                required
-                valueLabel={customerLabel || undefined}
-              />
-
-              <FormCombobox
-                name="locationId"
-                label="Location"
-                placeholder="Select Or Search"
-                options={locationOptions}
-                value={form.watch("locationId") ?? ""}
-                onChange={(v) =>
-                  form.setValue("locationId", v, { shouldValidate: true })
-                }
-                setSearch={setLocationSearch}
-                required
-                valueLabel={locationLabel || undefined}
-              />
-
-              <FormMultiSelectInput
-                name="jobNameIds"
-                label="Job Names"
-                placeholder="Select Multiple Job Names"
-                options={jobNameOptions}
-                value={form.watch("jobNameIds") ?? []}
-                onChange={(vals) =>
-                  form.setValue("jobNameIds", vals, { shouldValidate: true })
-                }
-                searchPlaceholder="Search job name..."
-                setSearch={setJobNameSearch}
-                showCheckbox={true}
-                showSelectAll={true}
-                valueLabels={jobNameLabels}
-                required
-              />
-
-              <FormInput
-                type="text"
-                label="LPO Number"
-                name="lpoNumber"
-                placeholder="Enter LPO number"
-                value={form.watch("lpoNumber")}
-                required
-              />
-
-              <FormInput
-                type="text"
-                label="Book Serial No"
-                name="bookSerialNo"
-                placeholder="Enter book serial number"
-                value={form.watch("bookSerialNo")}
-                required
-              />
-
-              <FormInput
-                type="text"
-                label="Win Number"
-                name="winNumber"
-                placeholder="Enter win number"
-                value={form.watch("winNumber")}
-                required
-              />
-
-              <FormInput
-                type="number"
-                label="Amount"
-                name="amount"
-                placeholder="0.00"
-                value={form.watch("amount")}
-                required
-              />
-
-              <FormImageUpload
-                name="hardCopyImageUrls"
-                label="Hard Copy Images"
-                required
-                maxFiles={MAX_IMAGES}
-                maxSizeMB={MAX_IMAGE_MB}
-                onUploadingChange={setImageUploading}
-              />
-
-              <FormInput
-                type="text"
-                label="Remark"
-                name="remark"
-                placeholder="Add a note"
-                optional
-                value={form.watch("remark")}
-              />
-
-              <DialogFooter className="mt-2">
-                <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row sm:justify-end sm:gap-2">
-                  <Button
-                    type="button"
-                    variant="cancel"
-                    className="w-full sm:w-auto"
-                    disabled={saving}
-                    onClick={() => onclose(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <LoadingButton
-                    type="submit"
-                    variant="save"
-                    className="w-full sm:w-auto"
-                    loading={saving}
-                    disabled={imageUploading}
-                  >
-                    {isEdit ? "Update Job" : "Save Job"}
-                  </LoadingButton>
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div key={i} className="flex flex-col gap-[10px]">
+                  <div className="h-3 w-28 animate-pulse rounded bg-[#D9D9D9]" />
+                  <div className="h-9 w-full animate-pulse rounded-md bg-[#D9D9D9]" />
                 </div>
-              </DialogFooter>
-            </form>
-          </Form>
-        )}
-      </DialogContent>
-    </Dialog>
+              ))}
+            </div>
+          ) : (
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(handleSubmit)}
+                className="flex min-h-0 flex-1 flex-col"
+                noValidate
+              >
+                {/* Scrollable body */}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+                  <div className="flex flex-col gap-5">
+                    {/* Row 1: Date + Location */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <FormInput
+                        type="date"
+                        label="Date"
+                        name="date"
+                        placeholder="Select date"
+                        value={form.watch("date")}
+                        required
+                      />
+                      <FormCombobox
+                        name="locationId"
+                        label="Location"
+                        placeholder="Select Or Search"
+                        options={locationOptions}
+                        value={form.watch("locationId") ?? ""}
+                        onChange={(v) =>
+                          form.setValue("locationId", v, {
+                            shouldValidate: true,
+                          })
+                        }
+                        setSearch={setLocationSearch}
+                        required
+                        onAdd={
+                          canCreateLocation
+                            ? () => setAddLocationOpen(true)
+                            : undefined
+                        }
+                        valueLabel={
+                          resolveLabel(
+                            form.watch("locationId"),
+                            locationOptions,
+                          ) || undefined
+                        }
+                      />
+                    </div>
+
+                    {/* Row 2: Customer + Book Serial No */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <FormCombobox
+                        name="customerId"
+                        label="Customer Name"
+                        placeholder="Select Or Search"
+                        options={customerOptions}
+                        value={form.watch("customerId") ?? ""}
+                        onChange={(v) =>
+                          form.setValue("customerId", v, {
+                            shouldValidate: true,
+                          })
+                        }
+                        setSearch={setCustomerSearch}
+                        required
+                        onAdd={
+                          canCreateCustomer
+                            ? () => setAddCustomerOpen(true)
+                            : undefined
+                        }
+                        valueLabel={
+                          resolveLabel(
+                            form.watch("customerId"),
+                            customerOptions,
+                          ) || undefined
+                        }
+                      />
+                      <FormInput
+                        type="text"
+                        label="Book Serial No"
+                        name="bookSerialNo"
+                        placeholder="Enter book serial number"
+                        value={form.watch("bookSerialNo")}
+                        required
+                      />
+                    </div>
+
+                    {/* Row 3: Job items (same table layout on every screen) */}
+                    <section className="flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 border-t border-[#D5D5D5] pt-4">
+                        <p className={labelCls}>
+                          Job Items
+                          <span className="ml-0.5 text-red-500">*</span>
+                        </p>
+                        <span className="text-[11px] text-[#848484]">
+                          {fields.length}/{MAX_ITEMS}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-[#848484] xl:hidden">
+                        Swipe sideways to see all columns.
+                      </p>
+
+                      <div
+                        ref={rowsScrollRef}
+                        className="overflow-x-auto overscroll-x-contain rounded-[12px] border border-[#D5D5D5] bg-[#EFEFEF] [-webkit-overflow-scrolling:touch]"
+                      >
+                        <div
+                          className={`flex flex-col divide-y divide-[#E0E0E0] ${TABLE_MIN_W}`}
+                        >
+                          {/* Header row */}
+                          <div
+                            className={`grid ${GRID_GAP} bg-[#F5F5F5] px-3 py-2 ${COLS}`}
+                            aria-hidden="true"
+                          >
+                            {HEADERS.map((h, i) => (
+                              <span
+                                key={i}
+                                className="truncate text-[12px] font-medium text-black"
+                              >
+                                {h.label}
+                                {h.required && (
+                                  <span className="ml-0.5 text-red-500">*</span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+
+                          {fields.map((field, index) => {
+                            const fig = rowFigures[index] ?? calcItem(0, 0);
+                            const jobNameId = form.watch(
+                              `items.${index}.jobNameId`,
+                            );
+                            const canRemove = fields.length > 1;
+
+                            return (
+                              <div
+                                key={field.id}
+                                id={`job-item-${field.id}`}
+                                className={`grid scroll-mt-2 items-start ${GRID_GAP} px-3 py-3 ${COLS} ${HIDE_ROW_LABELS}`}
+                              >
+                                {/* # */}
+                                <span className="flex h-8 items-center text-[12px] font-semibold text-[#848484]">
+                                  {index + 1}
+                                </span>
+
+                                <div className="min-w-0">
+                                  <FormInput
+                                    type="text"
+                                    label="Job Code"
+                                    name={`items.${index}.jobCode`}
+                                    placeholder="Job code"
+                                    value={form.watch(
+                                      `items.${index}.jobCode`,
+                                    )}
+                                    required
+                                  />
+                                </div>
+
+                                {/* Job Name: select + "+" button. Extra right
+                                    padding keeps the "+" off the next column. */}
+                                <div className="min-w-0 pr-1">
+                                  <FormCombobox
+                                    name={`items.${index}.jobNameId`}
+                                    label="Job Name"
+                                    placeholder="Select Or Search"
+                                    options={jobNameOptions}
+                                    value={jobNameId ?? ""}
+                                    onChange={(v) =>
+                                      form.setValue(
+                                        `items.${index}.jobNameId`,
+                                        v,
+                                        { shouldValidate: true },
+                                      )
+                                    }
+                                    setSearch={setJobNameSearch}
+                                    required
+                                    onAdd={
+                                      canCreateJobName
+                                        ? () => setAddJobNameRowIndex(index)
+                                        : undefined
+                                    }
+                                    valueLabel={
+                                      resolveLabel(jobNameId, jobNameOptions) ||
+                                      undefined
+                                    }
+                                  />
+                                </div>
+
+                                <div className="min-w-0">
+                                  <FormInput
+                                    type="text"
+                                    label="LPO Number"
+                                    name={`items.${index}.lpoNumber`}
+                                    placeholder="LPO number"
+                                    value={form.watch(
+                                      `items.${index}.lpoNumber`,
+                                    )}
+                                    required
+                                  />
+                                </div>
+
+                                <div className="min-w-0">
+                                  <FormInput
+                                    type="text"
+                                    label="Remark"
+                                    name={`items.${index}.remark`}
+                                    placeholder="Add a note"
+                                    optional
+                                    value={form.watch(`items.${index}.remark`)}
+                                  />
+                                </div>
+
+                                <div className="min-w-0">
+                                  <FormInput
+                                    type="number"
+                                    label="Amount"
+                                    name={`items.${index}.amount`}
+                                    placeholder="0.00"
+                                    value={form.watch(`items.${index}.amount`)}
+                                    required
+                                  />
+                                </div>
+
+                                <div className="min-w-0">
+                                  <FormInput
+                                    type="number"
+                                    label="VAT %"
+                                    name={`items.${index}.vatPercentage`}
+                                    placeholder="5"
+                                    value={form.watch(
+                                      `items.${index}.vatPercentage`,
+                                    )}
+                                    required
+                                  />
+                                </div>
+
+                                {/* Total (read only) + VAT under it */}
+                                <div className="flex min-w-0 flex-col gap-1">
+                                  <div
+                                    className="flex h-8 items-center justify-end rounded-[8px] border border-[#ACACAC] bg-[#E6E6E6] px-2"
+                                    aria-live="polite"
+                                  >
+                                    <span className="truncate text-[13px] font-semibold text-black">
+                                      {formatAmount(fig.total)}
+                                    </span>
+                                  </div>
+                                  <span className="truncate text-right text-[10px] text-[#6B6B6B]">
+                                    VAT {formatAmount(fig.vatAmount)}
+                                  </span>
+                                </div>
+
+                                {/* Delete */}
+                                <div className="flex justify-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => remove(index)}
+                                    disabled={!canRemove}
+                                    aria-label={`Remove item ${index + 1}`}
+                                    title="Remove item"
+                                    className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-red-200 bg-white text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                  >
+                                    <Trash2 className="size-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {itemsError && (
+                        <p className="text-[11px] leading-[1.3] text-red-500">
+                          {itemsError}
+                        </p>
+                      )}
+
+                      {/* Add Item: below the rows, at the end */}
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={addItem}
+                          disabled={fields.length >= MAX_ITEMS}
+                          className="flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-black px-4 text-[12px] font-medium text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:text-[13px]"
+                        >
+                          <Plus className="size-4" />
+                          Add Item
+                        </button>
+                      </div>
+
+                      {/* Grand total */}
+                      <div className="rounded-[12px] border border-[#ACACAC] bg-white p-3 sm:ml-auto sm:w-[320px] sm:p-4">
+                        <dl className="flex flex-col gap-2 text-[12px] sm:text-[13px]">
+                          <div className="flex items-center justify-between gap-3 text-[#585858]">
+                            <dt>Subtotal</dt>
+                            <dd>{formatAmount(totals.subtotal)}</dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 text-[#585858]">
+                            <dt>VAT</dt>
+                            <dd>{formatAmount(totals.vat)}</dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 border-t border-[#D5D5D5] pt-2 text-black">
+                            <dt className="font-semibold">Grand Total</dt>
+                            <dd className="text-[15px] font-semibold sm:text-[16px]">
+                              {formatAmount(totals.grand)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </section>
+
+                    {/* Images */}
+                    <div className="border-t border-[#D5D5D5] pt-4">
+                      <FormImageUpload
+                        name="hardCopyImageUrls"
+                        label="Hard Copy Images"
+                        required
+                        maxFiles={MAX_IMAGES}
+                        maxSizeMB={MAX_IMAGE_MB}
+                        onUploadingChange={setImageUploading}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sticky footer */}
+                <div className="shrink-0 border-t border-[#D5D5D5] bg-[#EFEFEF] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="cancel"
+                      className="w-full sm:w-auto"
+                      disabled={saving}
+                      onClick={() => onclose(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <LoadingButton
+                      type="submit"
+                      variant="save"
+                      className="w-full sm:w-auto"
+                      loading={saving}
+                      disabled={imageUploading}
+                    >
+                      {isEdit ? "Update Job" : "Save Job"}
+                    </LoadingButton>
+                  </div>
+                </div>
+              </form>
+            </Form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AddLocationDialog
+        open={addLocationOpen && canCreateLocation}
+        onOpenChange={setAddLocationOpen}
+        onCreated={(created) => {
+          addLabels([[created._id, created.name]]);
+          form.setValue("locationId", created._id, { shouldValidate: true });
+        }}
+      />
+
+      <AddCustomerDialog
+        open={addCustomerOpen && canCreateCustomer}
+        onOpenChange={setAddCustomerOpen}
+        onCreated={(created) => {
+          addLabels([[created._id, created.name]]);
+          form.setValue("customerId", created._id, { shouldValidate: true });
+        }}
+      />
+
+      <AddJobNameDialog
+        open={addJobNameRowIndex !== null && canCreateJobName}
+        onOpenChange={(next) => {
+          if (!next) setAddJobNameRowIndex(null);
+        }}
+        onCreated={(created) => {
+          if (addJobNameRowIndex === null) return;
+          addLabels([[created._id, created.name]]);
+          form.setValue(
+            `items.${addJobNameRowIndex}.jobNameId`,
+            created._id,
+            { shouldValidate: true },
+          );
+        }}
+      />
+    </>
   );
 }

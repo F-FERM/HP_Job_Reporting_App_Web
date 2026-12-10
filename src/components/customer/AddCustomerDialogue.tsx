@@ -16,7 +16,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { ListCustomerByIdApi } from "@/src/api/customer/api/getById";
-import { useAddCustomer } from "@/src/api/customer/hooks/create.hook";
+import { CreatedOption, useAddCustomer } from "@/src/api/customer/hooks/create.hook";
 import { useEditCustomer } from "@/src/api/customer/hooks/update.hook";
 import { AddCustomerPayload } from "@/src/interfaces/customer/create.type";
 import { Customer } from "@/src/interfaces/customer/getAll.type";
@@ -80,6 +80,7 @@ interface AddCustomerDialogProps {
   customerId?: string;
   /** Optional: the customer from the list, so the form fills instantly */
   customer?: Customer | null;
+  onCreated?: (customer: CreatedOption) => void;
 }
 
 // Turn a saved customer into form values (handles empty phone)
@@ -99,6 +100,7 @@ export function AddCustomerDialog({
   isEdit = false,
   customerId,
   customer,
+  onCreated,
 }: AddCustomerDialogProps) {
   const form = useForm<CustomerFormData>({
     resolver: zodResolver(formSchema),
@@ -114,6 +116,7 @@ export function AddCustomerDialog({
   const { mutate: AddCustomer, isPending } = useAddCustomer({
     form,
     onOpenChange,
+    onCreated,
   });
   const { mutate: EditCustomer, isPending: EditPending } = useEditCustomer({
     form,

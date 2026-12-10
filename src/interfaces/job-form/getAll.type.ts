@@ -1,3 +1,6 @@
+
+
+
 export interface ListJobFormResponse {
   success: boolean;
   message: string;
@@ -24,19 +27,14 @@ export interface JobForm {
   isDeleted: boolean;
   createdBy: CreatedBy;
   date: string;
-  jobCode: string;
-  jobNameIds: JobNameId[];
-  jobNamesSnapshot: string[];
-  lpoNumber: string;
+  items: Item[];
+  finalTotalAmount: number;
   customerId: CustomerId;
   customerNameSnapshot: string;
   bookSerialNo: string;
-  amount: number;
-  winNumber: string;
   locationId: JobNameId;
   locationNameSnapshot: string;
   hardCopyImageUrls: string[];
-  remark: string;
   companyId: string;
   submittedAt: string;
   isSystemGenerated: boolean;
@@ -50,6 +48,18 @@ interface CustomerId {
   _id: string;
   name: string;
   phone: string;
+}
+
+export interface Item {
+  jobCode: string;
+  jobNameId: JobNameId;
+  jobNameSnapshot: string;
+  lpoNumber: string;
+  remark: string;
+  amount: number;
+  vatPercentage: number;
+  vatAmount: number;
+  totalAmount: number;
 }
 
 interface JobNameId {
