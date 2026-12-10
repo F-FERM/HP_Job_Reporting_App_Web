@@ -1,13 +1,11 @@
 import {
   BarChart3,
-  Building2,
   ClipboardList,
   LocateFixedIcon,
-  Palette,
-  ShieldCheck,
   User,
+  UserGroup,
   Users,
-  type LucideIcon,
+  type LucideIcon
 } from "lucide-react";
 
 export interface NavItem {
@@ -42,7 +40,8 @@ export const ALL_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
 
 
 export const SETTINGS_ITEMS: NavItem[] = [
-  { title: "User Group", url: "/settings/company", icon: Building2 },
+  { title: "User Group", url: "/job-reporting/settings/user-group", icon: UserGroup },
+  { title: "Users", url: "/job-reporting/settings/user-group", icon: Users },
 
 ];
 

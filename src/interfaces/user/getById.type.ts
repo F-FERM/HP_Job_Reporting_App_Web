@@ -1,4 +1,4 @@
-interface RootObject {
+export interface ListUserByIdResponse {
   _id: string;
   isDeleted: boolean;
   createdBy: string;

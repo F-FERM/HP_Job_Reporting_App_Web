@@ -1,4 +1,4 @@
-export interface RootObject {
+export interface AddPrivilegePayload {
   name: string;
   description: string;
   roles: string[];

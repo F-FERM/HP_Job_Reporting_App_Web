@@ -1,7 +1,7 @@
-interface RootObject {
+export interface ListUserResponse {
   success: boolean;
   message: string;
-  data: Datum[];
+  data: User[];
   pagination: Pagination;
   statusCode: number;
 }
@@ -13,7 +13,7 @@ interface Pagination {
   totalPages: number;
 }
 
-interface Datum {
+export interface User {
   _id: string;
   isDeleted: boolean;
   createdBy: null | string;

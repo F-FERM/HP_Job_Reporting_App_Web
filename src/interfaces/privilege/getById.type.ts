@@ -1,4 +1,4 @@
-export interface RootObject {
+export interface ListPrivilegeByIdResponse {
   _id: string;
   isDeleted: boolean;
   createdBy: string;

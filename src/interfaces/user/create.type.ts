@@ -1,4 +1,4 @@
-interface RootObject {
+export interface AddUserPayload {
   username: string;
   password: string;
   privilegeId: string;

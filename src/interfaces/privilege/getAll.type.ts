@@ -1,7 +1,7 @@
-export interface RootObject {
+export interface ListPrivilegeResponse {
   success: boolean;
   message: string;
-  data: Datum[];
+  data: Privilege[];
   pagination: Pagination;
   statusCode: number;
 }
@@ -13,7 +13,7 @@ export interface Pagination {
   totalPages: number;
 }
 
-export interface Datum {
+export interface Privilege {
   _id: string;
   isDeleted: boolean;
   createdBy: null | string;
