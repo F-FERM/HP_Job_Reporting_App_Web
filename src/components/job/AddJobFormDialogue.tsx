@@ -191,18 +191,19 @@ function useDebounce<T>(value: T, delay = 400) {
 
 
 const COLS =
-  "grid-cols-[24px_minmax(120px,1fr)_minmax(250px,1.6fr)_minmax(120px,1fr)_minmax(150px,1.2fr)_minmax(100px,0.8fr)_minmax(72px,0.55fr)_minmax(110px,0.9fr)_36px]";
-const TABLE_MIN_W = "min-w-[1150px]";
-const GRID_GAP = "gap-x-4 gap-y-3";
-// absolute (sr-only) labels leave no flex gap behind
-const HIDE_ROW_LABELS = "[&_label]:sr-only";
+  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(68px,0.55fr)_minmax(105px,0.9fr)_36px]";
+const TABLE_MIN_W = "lg:min-w-[1060px]";
+const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
+// On mobile/tablet (< lg) items stack as cards with visible labels;
+// on lg+ they align as table rows with sr-only labels.
+const HIDE_ROW_LABELS = "lg:[&_label]:sr-only";
 
 const HEADERS: { label: string; required?: boolean }[] = [
   { label: "#" },
   { label: "Job Code", required: true },
   { label: "Job Name", required: true },
   { label: "LPO Number", required: true },
-  { label: "Remark" },
+  { label: "Note" },
   { label: "Amount", required: true },
   { label: "VAT %", required: true },
   { label: "Total" },
@@ -603,20 +604,20 @@ export function AddJobFormDialog({
                         </span>
                       </div>
 
-                      <p className="text-[11px] text-[#848484] xl:hidden">
+                      <p className="hidden text-[11px] text-[#848484] lg:block xl:hidden">
                         Swipe sideways to see all columns.
                       </p>
 
                       <div
                         ref={rowsScrollRef}
-                        className="overflow-x-auto overscroll-x-contain rounded-[12px] border border-[#D5D5D5] bg-[#EFEFEF] [-webkit-overflow-scrolling:touch]"
+                        className="lg:overflow-x-auto lg:overscroll-x-contain lg:rounded-[12px] lg:border lg:border-[#D5D5D5] lg:bg-[#EFEFEF] lg:[-webkit-overflow-scrolling:touch]"
                       >
                         <div
-                          className={`flex flex-col divide-y divide-[#E0E0E0] ${TABLE_MIN_W}`}
+                          className={`flex flex-col gap-3 lg:gap-0 lg:divide-y lg:divide-[#E0E0E0] ${TABLE_MIN_W}`}
                         >
                           {/* Header row */}
                           <div
-                            className={`grid ${GRID_GAP} bg-[#F5F5F5] px-3 py-2 ${COLS}`}
+                            className={`hidden lg:grid ${GRID_GAP} bg-[#F5F5F5] px-3 py-2 ${COLS}`}
                             aria-hidden="true"
                           >
                             {HEADERS.map((h, i) => (
@@ -643,14 +644,16 @@ export function AddJobFormDialog({
                               <div
                                 key={field.id}
                                 id={`job-item-${field.id}`}
-                                className={`grid scroll-mt-2 items-start ${GRID_GAP} px-3 py-3 ${COLS} ${HIDE_ROW_LABELS}`}
+                                className={`grid scroll-mt-2 grid-cols-2 items-start rounded-[12px] border border-[#D5D5D5] bg-white p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-3 lg:py-3 ${GRID_GAP} ${COLS} ${HIDE_ROW_LABELS}`}
                               >
                                 {/* # */}
-                                <span className="flex h-8 items-center text-[12px] font-semibold text-[#848484]">
+                                <span className="order-1 flex h-8 items-center text-[12px] font-semibold text-[#585858] lg:order-none lg:text-[#848484]">
+                                  <span className="mr-1 lg:hidden">Item</span>
+                                  <span className="lg:hidden">#</span>
                                   {index + 1}
                                 </span>
 
-                                <div className="min-w-0">
+                                <div className="order-3 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormInput
                                     type="text"
                                     label="Job Code"
@@ -663,9 +666,8 @@ export function AddJobFormDialog({
                                   />
                                 </div>
 
-                                {/* Job Name: select + "+" button. Extra right
-                                    padding keeps the "+" off the next column. */}
-                                <div className="min-w-0 pr-1">
+                                {/* Job Name: select + wider "+" button */}
+                                <div className="order-4 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormCombobox
                                     name={`items.${index}.jobNameId`}
                                     label="Job Name"
@@ -686,6 +688,7 @@ export function AddJobFormDialog({
                                         ? () => setAddJobNameRowIndex(index)
                                         : undefined
                                     }
+                                    addButtonClassName="w-11 sm:w-10"
                                     valueLabel={
                                       resolveLabel(jobNameId, jobNameOptions) ||
                                       undefined
@@ -693,7 +696,7 @@ export function AddJobFormDialog({
                                   />
                                 </div>
 
-                                <div className="min-w-0">
+                                <div className="order-5 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormInput
                                     type="text"
                                     label="LPO Number"
@@ -706,10 +709,10 @@ export function AddJobFormDialog({
                                   />
                                 </div>
 
-                                <div className="min-w-0">
+                                <div className="order-6 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormInput
                                     type="text"
-                                    label="Remark"
+                                    label="Note"
                                     name={`items.${index}.remark`}
                                     placeholder="Add a note"
                                     optional
@@ -717,7 +720,7 @@ export function AddJobFormDialog({
                                   />
                                 </div>
 
-                                <div className="min-w-0">
+                                <div className="order-7 col-span-1 min-w-0 lg:order-none">
                                   <FormInput
                                     type="number"
                                     label="Amount"
@@ -728,7 +731,7 @@ export function AddJobFormDialog({
                                   />
                                 </div>
 
-                                <div className="min-w-0">
+                                <div className="order-8 col-span-1 min-w-0 lg:order-none">
                                   <FormInput
                                     type="number"
                                     label="VAT %"
@@ -742,7 +745,15 @@ export function AddJobFormDialog({
                                 </div>
 
                                 {/* Total (read only) + VAT under it */}
-                                <div className="flex min-w-0 flex-col gap-1">
+                                <div className="order-9 col-span-2 flex min-w-0 flex-col gap-1 border-t border-[#ECECEC] pt-2 lg:order-none lg:col-span-1 lg:border-0 lg:pt-0">
+                                  <div className="flex items-center justify-between lg:hidden">
+                                    <span className="text-[11px] font-medium text-[#585858]">
+                                      Item Total
+                                    </span>
+                                    <span className="text-[10px] text-[#6B6B6B]">
+                                      VAT {formatAmount(fig.vatAmount)}
+                                    </span>
+                                  </div>
                                   <div
                                     className="flex h-8 items-center justify-end rounded-[8px] border border-[#ACACAC] bg-[#E6E6E6] px-2"
                                     aria-live="polite"
@@ -751,13 +762,13 @@ export function AddJobFormDialog({
                                       {formatAmount(fig.total)}
                                     </span>
                                   </div>
-                                  <span className="truncate text-right text-[10px] text-[#6B6B6B]">
+                                  <span className="hidden truncate text-right text-[10px] text-[#6B6B6B] lg:block">
                                     VAT {formatAmount(fig.vatAmount)}
                                   </span>
                                 </div>
 
                                 {/* Delete */}
-                                <div className="flex justify-center">
+                                <div className="order-2 flex justify-end lg:order-none lg:justify-center">
                                   <button
                                     type="button"
                                     onClick={() => remove(index)}
