@@ -3,6 +3,7 @@
 import LoginForm from "./LoginForm";
 import LoginImage from "./LoginImage";
 import LoginLogo from "./LoginLogo";
+import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
@@ -20,9 +21,10 @@ const Login = () => {
     <div className="min-h-dvh flex flex-col lg:flex-row">
       {/* Left — logo + form (full width on mobile, half on lg+) */}
       <div className="flex flex-col w-full lg:w-1/2 min-h-dvh bg-white">
-        {/* Logo */}
-        <header className="px-4 sm:px-8 lg:px-10 pt-5 sm:pt-6">
+        {/* Logo & Install App */}
+        <header className="flex items-center justify-between gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6 lg:px-10">
           <LoginLogo />
+          <InstallAppButton variant="default" />
         </header>
 
         {/* Form */}

@@ -60,7 +60,7 @@ export default function MobileSidebar({
         aria-modal="true"
         aria-label="Menu"
         aria-hidden={!open}
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[280px] max-w-[85vw] flex-col bg-white shadow-xl transition-[transform,visibility] duration-200 ease-out ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[280px] max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-xl transition-[transform,visibility] duration-200 ease-out ${
           open ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >

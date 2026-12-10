@@ -4,6 +4,7 @@ import { IconSettings } from "@tabler/icons-react";
 import { LogOut, Menu, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
 import Logo from "./Logo";
 import { SETTINGS_ITEMS } from "./NavConfig";
 
@@ -58,7 +59,7 @@ export default function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] sm:gap-4 sm:px-[25px]">
+    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] pt-[max(10px,env(safe-area-inset-top))] sm:gap-4 sm:px-[25px]">
       {/* Mobile menu trigger: hamburger only on phones, logo returns from sm up */}
       <button
         type="button"
@@ -76,8 +77,10 @@ export default function Navbar({
         {title}
       </h1>
 
-      {/* Right: Settings and Profile */}
+      {/* Right: Install App, Settings, and Profile */}
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-5 md:gap-8">
+        <InstallAppButton variant="navbar" />
+
         {/* Settings */}
         <div className="relative" ref={settingsRef}>
           <button
