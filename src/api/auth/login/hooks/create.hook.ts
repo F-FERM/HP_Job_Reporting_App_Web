@@ -24,7 +24,7 @@ export const useLogin = () => {
         duration: toastDuration,
       });   
       persistAuthSession(data.access_token);
-      router.push("/job-reporting/customer");
+      router.push("/job-reporting/dashboard");
     },
     onError: (error: unknown) => {
       const errorData = error as CustomError;

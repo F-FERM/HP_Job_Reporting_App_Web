@@ -7,6 +7,7 @@ import {
 import {
   BarChart3,
   ClipboardList,
+  LayoutDashboard,
   LocateFixedIcon,
   User,
   UserGroup,
@@ -32,11 +33,11 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Modules",
     items: [
+      { title: "Dashboard", heading: "Dashboard", url: "/job-reporting/dashboard", icon: LayoutDashboard, module: MODULES.REPORT },
       { title: "Customer", heading: "Customer", url: "/job-reporting/customer", icon: Users, module: MODULES.CUSTOMER },
       { title: "Job Names", heading: "Job Names", url: "/job-reporting/job-name", icon: User, module: MODULES.JOB_NAME },
       { title: "Location", heading: "Location", url: "/job-reporting/location", icon: LocateFixedIcon, module: MODULES.LOCATION },
-            { title: "Job Form", heading: "Job Form", url: "/job-reporting/job-entry", icon: ClipboardList, module: MODULES.JOB_ENTRY_FORM },
-
+      { title: "Job Form", heading: "Job Form", url: "/job-reporting/job-entry", icon: ClipboardList, module: MODULES.JOB_ENTRY_FORM },
       { title: "Reports", heading: "Reports", url: "/job-reporting/reports", icon: BarChart3, module: MODULES.REPORT },
     ],
   },

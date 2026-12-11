@@ -53,7 +53,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </Suspense>
 
       {/* Content area: offset by the sidebar width on md+ */}
-      <div className="flex min-h-screen min-w-0 flex-col px-3 md:ml-[244px]">
+      <div className="flex min-h-screen min-w-0 flex-col px-3 md:ml-[244px] print:ml-0 print:px-0">
         <Navbar
           title={
             <Suspense fallback={null}>
@@ -65,7 +65,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           onLogout={handleLogout}
           onOpenProfile={() => setIsProfileModalOpen(true)}
         />
-        <main className="min-w-0 flex-1 py-3 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-3">
+        <main className="min-w-0 flex-1 py-3 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-3 print:p-0">
           {children}
         </main>
       </div>

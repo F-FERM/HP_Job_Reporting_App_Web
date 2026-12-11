@@ -211,7 +211,6 @@ function useDebounce<T>(value: T, delay = 400) {
   return debounced;
 }
 
-
 const COLS =
   "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(112px,0.85fr)_minmax(105px,0.9fr)_36px]";
 const TABLE_MIN_W = "lg:min-w-[1100px]";
@@ -219,6 +218,10 @@ const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
 // On mobile/tablet (< lg) items stack as cards with visible labels;
 // on lg+ they align as table rows with sr-only labels.
 const HIDE_ROW_LABELS = "lg:[&_label]:sr-only";
+
+// Grid children default to min-width:auto, which lets a long value or a
+// native date input push the row wider than the screen. min-w-0 stops that.
+const FIELD_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0";
 
 const HEADERS: { label: string; required?: boolean }[] = [
   { label: "#" },
@@ -407,7 +410,8 @@ export function AddJobFormDialog({
   );
   const totals = sumFigures(rowFigures);
 
-  // ── Add Item → scroll down to the new row and back to the first column ──
+  // ── Add Item → scroll the dialog body (only) to the new row ──
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
   const rowsScrollRef = useRef<HTMLDivElement>(null);
   const scrollToNew = useRef(false);
 
@@ -422,10 +426,27 @@ export function AddJobFormDialog({
     scrollToNew.current = false;
     const last = fields[fields.length - 1];
     if (!last) return;
+
     rowsScrollRef.current?.scrollTo({ left: 0, behavior: "smooth" });
-    document
-      .getElementById(`job-item-${last.id}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+    // scrollIntoView() also scrolls the page behind the dialog on mobile,
+    // which makes the whole dialog jump. Scroll only our own container.
+    const container = bodyScrollRef.current;
+    const row = document.getElementById(`job-item-${last.id}`);
+    if (!container || !row) return;
+    const c = container.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    if (r.bottom > c.bottom) {
+      container.scrollTo({
+        top: container.scrollTop + (r.bottom - c.bottom) + 12,
+        behavior: "smooth",
+      });
+    } else if (r.top < c.top) {
+      container.scrollTo({
+        top: container.scrollTop - (c.top - r.top) - 12,
+        behavior: "smooth",
+      });
+    }
   }, [fields]);
 
   // ── Save ──
@@ -555,12 +576,18 @@ export function AddJobFormDialog({
       <Dialog open={open} onOpenChange={onclose}>
         <DialogContent
           aria-describedby={undefined}
-          className="
-            flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] flex-col
-            gap-0 overflow-hidden rounded-[16px] border-0 bg-[#EFEFEF] p-0 font-poppins
-            sm:max-h-[90dvh] sm:w-[calc(100%-3rem)] sm:max-w-[640px] sm:rounded-[20px]
-            md:max-w-[760px] lg:max-w-[980px] xl:max-w-[1180px]
-          "
+          className={cn(
+            "flex flex-col gap-0 overflow-hidden border-0 bg-[#EFEFEF] p-0 font-poppins",
+            // Phones: pin all four edges instead of centring with translate,
+            // so the dialog stays still when the keyboard opens/closes or
+            // the browser toolbar shows/hides.
+            "max-sm:inset-2 max-sm:top-2 max-sm:right-2 max-sm:bottom-2 max-sm:left-2",
+            "max-sm:h-auto max-sm:max-h-none max-sm:w-auto max-sm:max-w-none",
+            "max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-[16px]",
+            // sm and up: centred dialog as before
+            "sm:max-h-[90dvh] sm:w-[calc(100%-3rem)] sm:max-w-[640px] sm:rounded-[20px]",
+            "md:max-w-[760px] lg:max-w-[980px] xl:max-w-[1180px]",
+          )}
         >
           <DialogHeader className="shrink-0 border-b border-[#D5D5D5] px-4 pb-3 pt-4 pr-12 text-left sm:px-6 sm:pt-5">
             <DialogTitle className="text-[14px] font-semibold text-black sm:text-[16px]">
@@ -570,7 +597,7 @@ export function AddJobFormDialog({
 
           {waitingForData ? (
             <div
-              className="flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6"
+              className="flex flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6"
               aria-busy="true"
             >
               {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -584,14 +611,25 @@ export function AddJobFormDialog({
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(handleSubmit)}
-                className="flex min-h-0 flex-1 flex-col"
+                className={cn(
+                  "flex min-h-0 min-w-0 flex-1 flex-col",
+                  // iOS Safari zooms the page when an input under 16px is
+                  // focused, which is what shifts the form around. 16px on
+                  // phones only; your normal sizes apply from sm up.
+                  "max-sm:[&_input]:text-base max-sm:[&_textarea]:text-base max-sm:[&_select]:text-base",
+                  // Native date inputs on iOS have a wide intrinsic width
+                  "[&_input[type=date]]:min-w-0 [&_input[type=date]]:appearance-none",
+                )}
                 noValidate
               >
-                {/* Scrollable body */}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-                  <div className="flex flex-col gap-5">
+                {/* Scrollable body — vertical only, never sideways */}
+                <div
+                  ref={bodyScrollRef}
+                  className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5"
+                >
+                  <div className="flex min-w-0 flex-col gap-5">
                     {/* Row 1: Date + Location */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className={FIELD_GRID}>
                       <FormInput
                         type="date"
                         label="Date"
@@ -628,7 +666,7 @@ export function AddJobFormDialog({
                     </div>
 
                     {/* Row 2: Customer + Book Serial No */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className={FIELD_GRID}>
                       <FormCombobox
                         name="customerId"
                         label="Customer Name"
@@ -658,7 +696,7 @@ export function AddJobFormDialog({
                         control={form.control}
                         name="bookSerialNo"
                         render={({ field }) => (
-                          <FormItem className="flex min-h-[63px] w-full max-w-[508px] flex-col gap-[10px] space-y-0">
+                          <FormItem className="flex min-h-[63px] w-full min-w-0 max-w-[508px] flex-col gap-[10px] space-y-0">
                             <FormLabel className="flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black">
                               Book Serial No
                               <span className="text-[12px] font-medium text-red-500">
@@ -690,7 +728,7 @@ export function AddJobFormDialog({
                                 aria-label="Configure serial number settings"
                                 title="Serial number settings"
                                 onClick={() => setNumberSettingOpen(true)}
-                                className="flex aspect-square shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <Settings className="size-4" />
                               </button>
@@ -701,8 +739,8 @@ export function AddJobFormDialog({
                       />
                     </div>
 
-                    {/* Row 3: Job items (same table layout on every screen) */}
-                    <section className="flex flex-col gap-3">
+                    {/* Row 3: Job items */}
+                    <section className="flex min-w-0 flex-col gap-3">
                       <div className="flex items-center justify-between gap-2 border-t border-[#D5D5D5] pt-4">
                         <p className={labelCls}>
                           Job Items
@@ -719,10 +757,10 @@ export function AddJobFormDialog({
 
                       <div
                         ref={rowsScrollRef}
-                        className="lg:overflow-x-auto lg:overscroll-x-contain lg:rounded-[12px] lg:border lg:border-[#D5D5D5] lg:bg-[#EFEFEF] lg:[-webkit-overflow-scrolling:touch]"
+                        className="min-w-0 lg:overflow-x-auto lg:overscroll-x-contain lg:rounded-[12px] lg:border lg:border-[#D5D5D5] lg:bg-[#EFEFEF] lg:[-webkit-overflow-scrolling:touch]"
                       >
                         <div
-                          className={`flex flex-col gap-3 lg:gap-0 lg:divide-y lg:divide-[#E0E0E0] ${TABLE_MIN_W}`}
+                          className={`flex min-w-0 flex-col gap-3 lg:gap-0 lg:divide-y lg:divide-[#E0E0E0] ${TABLE_MIN_W}`}
                         >
                           {/* Header row */}
                           <div
@@ -753,7 +791,7 @@ export function AddJobFormDialog({
                               <div
                                 key={field.id}
                                 id={`job-item-${field.id}`}
-                                className={`grid scroll-mt-2 grid-cols-2 items-start rounded-[12px] border border-[#D5D5D5] bg-white p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-3 lg:py-3 ${GRID_GAP} ${COLS} ${HIDE_ROW_LABELS}`}
+                                className={`grid min-w-0 grid-cols-2 items-start rounded-[12px] border border-[#D5D5D5] bg-white p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-3 lg:py-3 ${GRID_GAP} ${COLS} ${HIDE_ROW_LABELS}`}
                               >
                                 {/* # */}
                                 <span className="order-1 flex h-8 items-center text-[12px] font-semibold text-[#585858] lg:order-none lg:text-[#848484]">
@@ -918,7 +956,7 @@ export function AddJobFormDialog({
                                     </span>
                                   </div>
                                   <div
-                                    className="flex h-8 items-center justify-end rounded-[8px] border border-[#ACACAC] bg-[#E6E6E6] px-2"
+                                    className="flex h-8 min-w-0 items-center justify-end rounded-[8px] border border-[#ACACAC] bg-[#E6E6E6] px-2"
                                     aria-live="polite"
                                   >
                                     <span className="truncate text-[13px] font-semibold text-black">
@@ -973,15 +1011,19 @@ export function AddJobFormDialog({
                         <dl className="flex flex-col gap-2 text-[12px] sm:text-[13px]">
                           <div className="flex items-center justify-between gap-3 text-[#585858]">
                             <dt>Subtotal</dt>
-                            <dd>{formatAmount(totals.subtotal)}</dd>
+                            <dd className="min-w-0 truncate">
+                              {formatAmount(totals.subtotal)}
+                            </dd>
                           </div>
                           <div className="flex items-center justify-between gap-3 text-[#585858]">
                             <dt>VAT</dt>
-                            <dd>{formatAmount(totals.vat)}</dd>
+                            <dd className="min-w-0 truncate">
+                              {formatAmount(totals.vat)}
+                            </dd>
                           </div>
                           <div className="flex items-center justify-between gap-3 border-t border-[#D5D5D5] pt-2 text-black">
                             <dt className="font-semibold">Grand Total</dt>
-                            <dd className="text-[15px] font-semibold sm:text-[16px]">
+                            <dd className="min-w-0 truncate text-[15px] font-semibold sm:text-[16px]">
                               {formatAmount(totals.grand)}
                             </dd>
                           </div>
@@ -990,7 +1032,7 @@ export function AddJobFormDialog({
                     </section>
 
                     {/* Images */}
-                    <div className="border-t border-[#D5D5D5] pt-4">
+                    <div className="min-w-0 border-t border-[#D5D5D5] pt-4">
                       <FormImageUpload
                         name="hardCopyImageUrls"
                         label="Hard Copy Images"

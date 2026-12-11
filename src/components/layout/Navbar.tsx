@@ -66,7 +66,7 @@ export default function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] pt-[max(10px,env(safe-area-inset-top))] sm:gap-4 sm:px-[25px]">
+    <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] pt-[max(10px,env(safe-area-inset-top))] sm:gap-4 sm:px-[25px] print:hidden">
       {/* Logo on small tablets (hidden on phones to give title space, and on md+ where sidebar shows) */}
       <div className="hidden shrink-0 sm:block md:hidden">
         <Logo height={28} />

@@ -24,7 +24,7 @@ export default function MobileSidebar({ pathname }: MobileSidebarProps) {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pt-2 pr-[max(8px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))] md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pt-2 pr-[max(8px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))] md:hidden print:hidden"
     >
       <div className="pointer-events-auto mx-auto flex w-full max-w-lg items-stretch justify-center gap-1.5">
         {visibleItems.map((item) => {

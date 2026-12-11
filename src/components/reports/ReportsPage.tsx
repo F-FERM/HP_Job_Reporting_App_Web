@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Download,
   ExternalLink,
+  FileText,
   Loader2,
   RotateCcw,
   Search,
@@ -68,6 +69,26 @@ const uniqueLposOf = (job: JobForm) =>
   Array.from(
     new Set((job.items ?? []).map((it) => it.lpoNumber?.trim()).filter(Boolean)),
   );
+
+const mapJobToReportRow = (job: JobForm) => ({
+  id: job._id,
+  date: formatReportDate(job.date),
+  codeText: jobCodesOf(job).join(", ") || "-",
+  lpoText: uniqueLposOf(job).join(", ") || "-",
+  customerName: job.customerNameSnapshot || job.customerId?.name || "-",
+  userName: job.createdBy?.name || job.createdBy?.username || "-",
+  locationName: job.locationNameSnapshot || job.locationId?.name || "-",
+  amount: formatAmount(grandTotalOf(job)),
+});
+
+type ReportRow = ReturnType<typeof mapJobToReportRow>;
+
+interface PdfReportSnapshot {
+  rows: ReportRow[];
+  totalJobs: number;
+  totalAmount: number;
+  generatedAt: string;
+}
 
 const triggerBlobDownload = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
@@ -222,17 +243,7 @@ export default function ReportsPage() {
   const totalAmount = data?.totals?.amount ?? 0;
 
   const rows = useMemo(
-    () =>
-      (data?.data ?? []).map((job) => ({
-        id: job._id,
-        date: formatReportDate(job.date),
-        codeText: jobCodesOf(job).join(", ") || "-",
-        lpoText: uniqueLposOf(job).join(", ") || "-",
-        customerName: job.customerNameSnapshot || job.customerId?.name || "-",
-        userName: job.createdBy?.name || job.createdBy?.username || "-",
-        locationName: job.locationNameSnapshot || job.locationId?.name || "-",
-        amount: formatAmount(grandTotalOf(job)),
-      })),
+    () => (data?.data ?? []).map(mapJobToReportRow),
     [data],
   );
 
@@ -249,6 +260,117 @@ export default function ReportsPage() {
       toast.error(err?.message || "Failed to export CSV");
     },
   });
+
+  // PDF Export (fetches all matching rows for the current filters, then prints)
+  const [pdfSnapshot, setPdfSnapshot] = useState<PdfReportSnapshot | null>(
+    null,
+  );
+  const [printTrigger, setPrintTrigger] = useState(0);
+
+  useEffect(() => {
+    if (printTrigger === 0 || !pdfSnapshot) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [printTrigger, pdfSnapshot]);
+
+  const { mutate: exportPdf, isPending: isPdfExporting } = useMutation({
+    mutationFn: async () => {
+      let allJobs: JobForm[] = [];
+      let totalJobsCount = totalJobs;
+      let totalAmt = totalAmount;
+
+      if (data && (data.pagination?.totalPages ?? 1) <= 1) {
+        allJobs = data.data ?? [];
+      } else {
+        const firstPage = await ListJobFormApi({
+          page: 1,
+          limit: 500,
+          ...activeFilterParams,
+        });
+        allJobs = [...(firstPage.data ?? [])];
+        totalJobsCount =
+          firstPage.totals?.count ??
+          firstPage.pagination?.totalCount ??
+          allJobs.length;
+        totalAmt = firstPage.totals?.amount ?? totalAmt;
+
+        const pages = firstPage.pagination?.totalPages ?? 1;
+        for (let p = 2; p <= pages; p++) {
+          const nextPage = await ListJobFormApi({
+            page: p,
+            limit: 500,
+            ...activeFilterParams,
+          });
+          allJobs.push(...(nextPage.data ?? []));
+        }
+      }
+
+      return {
+        rows: allJobs.map(mapJobToReportRow),
+        totalJobs: totalJobsCount,
+        totalAmount: totalAmt,
+        generatedAt: new Date().toLocaleString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      };
+    },
+    onSuccess: (snapshot) => {
+      setPdfSnapshot(snapshot);
+      setPrintTrigger((n) => n + 1);
+    },
+    onError: (err: Error) => {
+      toast.error(err?.message || "Failed to prepare PDF report");
+    },
+  });
+
+  const activeFilterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (dateFrom) parts.push(`From: ${formatReportDate(dateFrom)}`);
+    if (dateTo) parts.push(`To: ${formatReportDate(dateTo)}`);
+    if (customerId) {
+      const label =
+        customerOptions.find((c) => c.value === customerId)?.label ??
+        customerId;
+      parts.push(`Customer: ${label}`);
+    }
+    if (locationId) {
+      const label =
+        locationOptions.find((l) => l.value === locationId)?.label ??
+        locationId;
+      parts.push(`Location: ${label}`);
+    }
+    if (userId) {
+      const label =
+        userOptions.find((u) => u.value === userId)?.label ?? userId;
+      parts.push(`User: ${label}`);
+    }
+    if (debLpo) parts.push(`LPO: ${debLpo}`);
+    if (debJobCode) parts.push(`Job Code: ${debJobCode}`);
+    return parts;
+  }, [
+    dateFrom,
+    dateTo,
+    customerId,
+    locationId,
+    userId,
+    debLpo,
+    debJobCode,
+    customerOptions,
+    locationOptions,
+    userOptions,
+  ]);
 
   if (isLoaded && !hasAccess) {
     return <NoPermission />;
@@ -267,11 +389,12 @@ export default function ReportsPage() {
     : "No jobs found.";
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 font-poppins lg:px-2">
-      <PageHeader
-        title="Reports & Search"
-        subtitle="Filter jobs by date range, customer, location, user, LPO or job code and export to CSV."
-        icon={reportIcon}
+    <>
+      <div className="flex min-w-0 flex-col gap-3 font-poppins lg:px-2 print:hidden">
+        <PageHeader
+          title="Reports & Search"
+          subtitle="Filter jobs by date range, customer, location, user, LPO or job code and export to CSV or PDF."
+          icon={reportIcon}
         actions={
           hasActiveFilters
             ? [
@@ -498,34 +621,56 @@ export default function ReportsPage() {
               )}
             </div>
 
-            <div className="col-span-2 flex items-center justify-between gap-3 rounded-[10px] border border-[#D5DCEB] bg-[#F1F4FA] px-4 py-3 sm:px-5 sm:py-4 lg:col-span-1">
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#585858]">
-                  Export
-                </span>
-                <p className="truncate text-[14px] font-semibold text-black sm:text-[15px]">
-                  CSV Report
-                </p>
+            <div className="col-span-2 flex flex-col justify-center gap-2 rounded-[10px] border border-[#D5DCEB] bg-[#F1F4FA] px-4 py-3 sm:px-5 sm:py-4 lg:col-span-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#585858]">
+                Export Report
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="create"
+                  disabled={isExporting || isPdfExporting || isLoading}
+                  onClick={() => exportCsv()}
+                  className="h-9 min-w-0 flex-1 px-3"
+                >
+                  {isExporting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      <span>Exporting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="size-4" />
+                      <span>Export CSV</span>
+                    </>
+                  )}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="create"
+                  disabled={
+                    isExporting ||
+                    isPdfExporting ||
+                    isLoading ||
+                    totalJobs === 0
+                  }
+                  onClick={() => exportPdf()}
+                  className="h-9 min-w-0 flex-1 bg-[#0D9488] px-3 hover:bg-[#0F766E]"
+                >
+                  {isPdfExporting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      <span>Preparing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="size-4" />
+                      <span>Export PDF</span>
+                    </>
+                  )}
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="create"
-                disabled={isExporting || isLoading}
-                onClick={() => exportCsv()}
-                className="min-w-0 shrink-0 px-4"
-              >
-                {isExporting ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    <span className="hidden min-[380px]:inline">Exporting...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="size-4" />
-                    Export CSV
-                  </>
-                )}
-              </Button>
             </div>
           </section>
 
@@ -663,7 +808,109 @@ export default function ReportsPage() {
           </section>
         </>
       )}
-    </div>
+      </div>
+
+      {/* Printable PDF layout */}
+      {pdfSnapshot && (
+        <section className="hidden font-poppins text-black print:block">
+          <div className="mb-4 flex items-start justify-between border-b border-gray-300 pb-3">
+            <div>
+              <h1 className="text-[18px] font-bold text-black">
+                HP Job Reporting — Reports & Search
+              </h1>
+              <p className="mt-1 text-[11px] text-gray-600">
+                {activeFilterSummary.length > 0
+                  ? activeFilterSummary.join("  |  ")
+                  : "All Jobs (No filters applied)"}
+              </p>
+            </div>
+            <div className="text-right text-[11px] text-gray-600">
+              <p>Generated: {pdfSnapshot.generatedAt}</p>
+            </div>
+          </div>
+
+          <div className="mb-4 grid grid-cols-2 gap-3">
+            <div className="rounded border border-gray-300 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase text-gray-500">
+                Total Jobs
+              </p>
+              <p className="text-[16px] font-bold text-black">
+                {pdfSnapshot.totalJobs.toLocaleString("en-IN")}
+              </p>
+            </div>
+            <div className="rounded border border-gray-300 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase text-gray-500">
+                Total Amount
+              </p>
+              <p className="text-[16px] font-bold text-black">
+                AED {formatAmount(pdfSnapshot.totalAmount)}
+              </p>
+            </div>
+          </div>
+
+          <table className="w-full border-collapse text-[11px]">
+            <thead className="table-header-group bg-gray-100">
+              <tr>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  #
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  Date
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  Job Code
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  LPO
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  Customer
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  User
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  Location
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-right font-semibold">
+                  Amount (AED)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pdfSnapshot.rows.map((row, idx) => (
+                <tr key={row.id} className="break-inside-avoid">
+                  <td className="border border-gray-300 px-2 py-1 text-gray-600">
+                    {idx + 1}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 whitespace-nowrap">
+                    {row.date}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 font-medium">
+                    {row.codeText}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1">
+                    {row.lpoText}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1">
+                    {row.customerName}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1">
+                    {row.userName}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1">
+                    {row.locationName}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 text-right font-semibold tabular-nums">
+                    {row.amount}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </>
   );
 }
 
