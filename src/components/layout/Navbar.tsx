@@ -2,7 +2,7 @@
 
 import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import { IconSettings } from "@tabler/icons-react";
-import { LogOut, Menu, User } from "lucide-react";
+import { LogOut, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
@@ -11,7 +11,6 @@ import { SETTINGS_ITEMS } from "./NavConfig";
 
 interface NavbarProps {
   title: ReactNode;
-  onOpenMobile: () => void;
   userName?: string;
   userRole?: string;
   onLogout?: () => void;
@@ -20,7 +19,6 @@ interface NavbarProps {
 
 export default function Navbar({
   title,
-  onOpenMobile,
   userName = "Name",
   userRole = "Owner",
   onLogout,
@@ -69,18 +67,10 @@ export default function Navbar({
 
   return (
     <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] pt-[max(10px,env(safe-area-inset-top))] sm:gap-4 sm:px-[25px]">
-      {/* Mobile menu trigger: hamburger only on phones, logo returns from sm up */}
-      <button
-        type="button"
-        onClick={onOpenMobile}
-        aria-label="Open menu"
-        className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg transition-colors hover:bg-[#0d85cc]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d85cc] sm:w-auto sm:px-2 md:hidden"
-      >
-        <span className="hidden sm:block">
-          <Logo height={28} />
-        </span>
-        <Menu size={24} className="text-primary" />
-      </button>
+      {/* Logo on small tablets (hidden on phones to give title space, and on md+ where sidebar shows) */}
+      <div className="hidden shrink-0 sm:block md:hidden">
+        <Logo height={28} />
+      </div>
 
       <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold uppercase tracking-wide text-black sm:flex-none sm:text-xl md:mr-4">
         {title}

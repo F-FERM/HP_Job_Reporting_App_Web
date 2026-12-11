@@ -8,22 +8,16 @@ import { useAuthSession } from "@/src/hooks/usePermissions";
 import { clearAuthSession } from "@/src/utility/persistAuthSession";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import React, { Suspense, useCallback, useState } from "react";
+import React, { Suspense, useState } from "react";
 
 function SidebarWithPath() {
   const pathname = usePathname() ?? "";
   return <Sidebar pathname={pathname} />;
 }
 
-function MobileSidebarWithPath({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+function MobileSidebarWithPath() {
   const pathname = usePathname() ?? "";
-  return <MobileSidebar pathname={pathname} open={open} onClose={onClose} />;
+  return <MobileSidebar pathname={pathname} />;
 }
 
 function NavbarTitle() {
@@ -37,14 +31,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const session = useAuthSession();
 
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   const userName = session.isLoaded && session.username ? session.username : "User";
   const userRole =
     session.isLoaded && session.roles.length > 0 ? session.roles[0] : "User";
-
-  const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   const handleLogout = () => {
     clearAuthSession();
@@ -61,11 +52,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <SidebarWithPath />
       </Suspense>
 
-      {/* Mobile drawer (hidden from md up) */}
-      <Suspense fallback={null}>
-        <MobileSidebarWithPath open={mobileOpen} onClose={closeMobile} />
-      </Suspense>
-
       {/* Content area: offset by the sidebar width on md+ */}
       <div className="flex min-h-screen min-w-0 flex-col px-3 md:ml-[244px]">
         <Navbar
@@ -74,16 +60,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <NavbarTitle />
             </Suspense>
           }
-          onOpenMobile={() => setMobileOpen(true)}
           userName={userName}
           userRole={userRole}
           onLogout={handleLogout}
           onOpenProfile={() => setIsProfileModalOpen(true)}
         />
-        <main className="min-w-0 flex-1 py-3">{children}</main>
+        <main className="min-w-0 flex-1 py-3 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-3">
+          {children}
+        </main>
       </div>
 
-      
+      {/* Mobile bottom footer navigation (hidden from md up) */}
+      <Suspense fallback={null}>
+        <MobileSidebarWithPath />
+      </Suspense>
     </div>
   );
 }

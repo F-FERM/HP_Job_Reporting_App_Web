@@ -113,9 +113,9 @@ const ListUserGroups = () => {
               currentPage={currentPage}
               itemsPerPage={pageSize}
               isLoading={isLoading}
-              onRowClick={(group) =>
-                router.push(`${USER_GROUP_ROUTE}/${group._id}`)
-              }
+              // onRowClick={(group) =>
+              //   router.push(`${USER_GROUP_ROUTE}/${group._id}`)
+              // }
             />
           </div>
 

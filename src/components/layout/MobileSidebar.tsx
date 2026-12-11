@@ -1,84 +1,70 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useEffect } from "react";
-import Logo from "./Logo";
-import SidebarNav from "./SidebarNav";
+import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
+import Link from "next/link";
+import { useMemo } from "react";
+import { ALL_ITEMS, isActive } from "./NavConfig";
 
 interface MobileSidebarProps {
   pathname: string;
-  open: boolean;
-  onClose: () => void;
 }
 
-export default function MobileSidebar({
-  pathname,
-  open,
-  onClose,
-}: MobileSidebarProps) {
-  // Close on route change
-  useEffect(() => {
-    onClose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
+export default function MobileSidebar({ pathname }: MobileSidebarProps) {
+  const session = useAuthSession();
 
-  // Close the drawer if the screen grows to desktop size
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const handle = (e: MediaQueryListEvent) => e.matches && onClose();
-    mq.addEventListener("change", handle);
-    return () => mq.removeEventListener("change", handle);
-  }, [onClose]);
+  const visibleItems = useMemo(() => {
+    if (!session.isLoaded) return [];
+    return ALL_ITEMS.filter((item) => hasModuleAccess(session, item.module));
+  }, [session]);
 
-  // Escape to close + lock page scroll while open
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
+  if (visibleItems.length === 0) {
+    return null;
+  }
 
   return (
-    <div className="md:hidden">
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        aria-hidden="true"
-        className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-      />
+    <nav
+      aria-label="Mobile navigation"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pt-2 pr-[max(8px,env(safe-area-inset-right))] pb-[max(10px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))] md:hidden"
+    >
+      <div className="pointer-events-auto mx-auto flex w-full max-w-lg items-stretch justify-center gap-1.5">
+        {visibleItems.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(pathname, item.url);
 
-      {/* Drawer */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Menu"
-        aria-hidden={!open}
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[280px] max-w-[85vw] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-xl transition-[transform,visibility] duration-200 ease-out ${
-          open ? "visible translate-x-0" : "invisible -translate-x-full"
-        }`}
-      >
-        {/* Header: logo centered, close button pinned right */}
-        <div className="relative flex h-[64px] shrink-0 items-center justify-center px-12">
-          <Logo height={40} />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close menu"
-            className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-gray-600 transition-colors hover:bg-gray-100"
-          >
-            <X size={20} />
-          </button>
-        </div>
+          return (
+            <Link
+              key={item.url}
+              href={item.url}
+              aria-current={active ? "page" : undefined}
+              className={`group relative flex min-h-[64px] min-w-0 max-w-[84px] flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2 outline-none transition-all duration-200 active:scale-90 focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                active
+                  ? "-translate-y-1 border-primary bg-primary text-white shadow-[0_8px_20px_rgba(14,84,193,0.35)]"
+                  : "border-black/[0.06] bg-white/80 text-[#5F6368] shadow-[0_2px_10px_rgba(0,0,0,0.08)] backdrop-blur-md hover:border-primary/40 hover:text-primary"
+              }`}
+            >
+              <Icon
+                size={21}
+                strokeWidth={active ? 2.3 : 1.8}
+                className="shrink-0 transition-transform duration-200 group-hover:scale-110"
+              />
 
-        <SidebarNav pathname={pathname} showLabels onNavigate={onClose} />
-      </aside>
-    </div>
+              {/* Full label: no ellipsis, wraps to 2 lines only if needed */}
+              <span
+                className={`w-full whitespace-normal break-words text-center text-[10px] leading-[1.15] tracking-tight ${
+                  active ? "font-semibold" : "font-medium"
+                }`}
+              >
+                {item.title}
+              </span>
+
+              {/* Small dot under the active box */}
+              {active && (
+                <span className="absolute -bottom-2 h-1 w-1 rounded-full bg-primary" />
+              )}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
