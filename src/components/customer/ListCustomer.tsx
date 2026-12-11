@@ -5,7 +5,7 @@ import { useDeleteCustomer } from "@/src/api/customer/hooks/delete.hook";
 import { Button } from "@/src/components/ui/button";
 import { Customer } from "@/src/interfaces/customer/getAll.type";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import customerIcon from "../../../public/logo/logo.png"
+import customerIcon from "../../../public/icons/CST Managment.png"
 import {
   CalendarDays,
   MessageSquare,

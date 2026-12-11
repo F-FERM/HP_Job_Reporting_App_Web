@@ -5,7 +5,7 @@ import { Button } from "@/src/components/ui/button";
 // `Location` clashes with the browser's global Location type, so alias it
 import { Location as LocationItem } from "@/src/interfaces/locations/getAll.type";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import locationIcon from "../../../public/logo/logo.png";
+import locationIcon from "../../../public/icons/Location Managment.png";
 import { CalendarDays, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 

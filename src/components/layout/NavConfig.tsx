@@ -36,7 +36,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { title: "Job Form", heading: "Job Form", url: "/job-reporting/job-entry", icon: ClipboardList, module: MODULES.JOB_ENTRY_FORM },
       { title: "Job Names", heading: "Job Names", url: "/job-reporting/job-name", icon: User, module: MODULES.JOB_NAME },
       { title: "Location", heading: "Location", url: "/job-reporting/location", icon: LocateFixedIcon, module: MODULES.LOCATION },
-      { title: "Reports", heading: "Reports", url: "/reports", icon: BarChart3, module: MODULES.REPORT },
+      { title: "Reports", heading: "Reports", url: "/job-reporting/reports", icon: BarChart3, module: MODULES.REPORT },
     ],
   },
 ];

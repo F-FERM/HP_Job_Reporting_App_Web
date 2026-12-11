@@ -14,7 +14,7 @@ export default function Home() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   useEffect(() => {
     if (userToken) {
-      router.push("/job-reporting");
+      router.push("/job-reporting/customer");
     } else {
       router.push("/login");
     }
