@@ -37,7 +37,9 @@ export const calcItem = (amount: unknown, vat: unknown): ItemFigures => {
 
 /** Figures for a saved item: backend values win, frontend calc is the fallback */
 export const savedItemFigures = (it: Item): ItemFigures => {
-  const c = calcItem(it.amount, it.vatPercentage ?? DEFAULT_VAT);
+  const effectiveVat =
+    it.isVatApplicable === false ? 0 : (it.vatPercentage ?? DEFAULT_VAT);
+  const c = calcItem(it.amount, effectiveVat);
   return {
     ...c,
     vatAmount: typeof it.vatAmount === "number" ? it.vatAmount : c.vatAmount,

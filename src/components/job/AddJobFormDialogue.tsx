@@ -10,7 +10,7 @@ import {
 import { Form } from "@/src/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Settings, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -21,11 +21,13 @@ import { useAddJobForm } from "@/src/api/job-form/hooks/create.hook";
 import { useEditJobForm } from "@/src/api/job-form/hooks/update.hook";
 import { ListJobNamesApi } from "@/src/api/job-names/api/getAll";
 import { ListLocationApi } from "@/src/api/location/api/getAll";
+import { ListNumberSettingsApi } from "@/src/api/number-settings/api/getAll";
 
 import { AddJobFormPayload } from "@/src/interfaces/job-form/create.type";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import { cn } from "@/src/lib/utils";
 import {
   calcItem,
   DEFAULT_VAT,
@@ -38,8 +40,17 @@ import FormCombobox from "../form/FormCombobox";
 import FormInput from "../form/FormInput";
 import { AddJobNameDialog } from "../job-names/AddJobNameDialogue";
 import { AddLocationDialog } from "../location/AddLocationDialogue";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "../ui/form";
+import { Input } from "../ui/input";
 import { LoadingButton } from "../ui/LoadinButton";
 import FormImageUpload from "./FormImageUpload";
+import NumberSettingModal from "./NumberSettingModal";
 
 const OPTIONS_LIMIT = 100;
 const MAX_IMAGES = 5;
@@ -76,9 +87,8 @@ const itemSchema = z.object({
   amount: num("Amount is required", (n) =>
     n > 0 ? null : "Enter an amount greater than 0",
   ),
-  vatPercentage: num("VAT is required", (n) =>
-    n >= 0 && n <= 100 ? null : "VAT must be between 0 and 100",
-  ),
+  isVatApplicable: z.boolean(),
+  vatPercentage: z.number().min(0).max(100),
 });
 
 const formSchema = z.object({
@@ -114,6 +124,7 @@ const newItem = (): JobItemData => ({
   lpoNumber: "",
   remark: "",
   amount: "",
+  isVatApplicable: true,
   vatPercentage: DEFAULT_VAT,
 });
 
@@ -142,15 +153,26 @@ const toFormValues = (j: JobForm): JobFormData => ({
   customerId: j.customerId?._id ?? "",
   bookSerialNo: j.bookSerialNo ?? "",
   items: j.items?.length
-    ? j.items.map((it) => ({
-        jobCode: it.jobCode ?? "",
-        jobNameId: it.jobNameId?._id ?? "",
-        lpoNumber: it.lpoNumber ?? "",
-        remark: it.remark ?? "",
-        amount: typeof it.amount === "number" ? it.amount : "",
-        vatPercentage:
-          typeof it.vatPercentage === "number" ? it.vatPercentage : DEFAULT_VAT,
-      }))
+    ? j.items.map((it) => {
+        const isVat =
+          it.isVatApplicable === false || it.vatPercentage === 0
+            ? false
+            : true;
+        const vatPct = isVat
+          ? typeof it.vatPercentage === "number" && it.vatPercentage > 0
+            ? it.vatPercentage
+            : DEFAULT_VAT
+          : 0;
+        return {
+          jobCode: it.jobCode ?? "",
+          jobNameId: it.jobNameId?._id ?? "",
+          lpoNumber: it.lpoNumber ?? "",
+          remark: it.remark ?? "",
+          amount: typeof it.amount === "number" ? it.amount : "",
+          isVatApplicable: isVat,
+          vatPercentage: vatPct,
+        };
+      })
     : [newItem()],
   hardCopyImageUrls: j.hardCopyImageUrls ?? [],
 });
@@ -189,14 +211,17 @@ function useDebounce<T>(value: T, delay = 400) {
   return debounced;
 }
 
-
 const COLS =
-  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(68px,0.55fr)_minmax(105px,0.9fr)_36px]";
-const TABLE_MIN_W = "lg:min-w-[1060px]";
+  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(112px,0.85fr)_minmax(105px,0.9fr)_36px]";
+const TABLE_MIN_W = "lg:min-w-[1100px]";
 const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
 // On mobile/tablet (< lg) items stack as cards with visible labels;
 // on lg+ they align as table rows with sr-only labels.
 const HIDE_ROW_LABELS = "lg:[&_label]:sr-only";
+
+// Grid children default to min-width:auto, which lets a long value or a
+// native date input push the row wider than the screen. min-w-0 stops that.
+const FIELD_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0";
 
 const HEADERS: { label: string; required?: boolean }[] = [
   { label: "#" },
@@ -205,9 +230,14 @@ const HEADERS: { label: string; required?: boolean }[] = [
   { label: "LPO Number", required: true },
   { label: "Note" },
   { label: "Amount", required: true },
-  { label: "VAT %", required: true },
+  { label: "VAT", required: true },
   { label: "Total" },
   { label: "" },
+];
+
+const VAT_OPTIONS = [
+  { label: "5%", value: "5" },
+  { label: "Non VAT", value: "0" },
 ];
 
 interface AddJobFormDialogProps {
@@ -248,6 +278,17 @@ export function AddJobFormDialog({
   const [addJobNameRowIndex, setAddJobNameRowIndex] = useState<number | null>(
     null,
   );
+  const [numberSettingOpen, setNumberSettingOpen] = useState(false);
+
+  // ── Number settings (auto / manual serial number) ──
+  const { data: numberSettingsRes } = useQuery({
+    queryKey: ["numberSettings"],
+    queryFn: ListNumberSettingsApi,
+    enabled: open,
+    retry: false,
+  });
+  const numberSetting = numberSettingsRes?.data?.[0];
+  const isAutoSerial = !isEdit && numberSetting?.mode === "Auto";
 
   // ── Dropdown search state ──
   const [customerSearch, setCustomerSearch] = useState("");
@@ -362,11 +403,15 @@ export function AddJobFormDialog({
   // ── Live totals ──
   const watchedItems = useWatch({ control: form.control, name: "items" }) ?? [];
   const rowFigures = watchedItems.map((it) =>
-    calcItem(it?.amount, it?.vatPercentage),
+    calcItem(
+      it?.amount,
+      it?.isVatApplicable === false ? 0 : it?.vatPercentage,
+    ),
   );
   const totals = sumFigures(rowFigures);
 
-  // ── Add Item → scroll down to the new row and back to the first column ──
+  // ── Add Item → scroll the dialog body (only) to the new row ──
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
   const rowsScrollRef = useRef<HTMLDivElement>(null);
   const scrollToNew = useRef(false);
 
@@ -381,10 +426,27 @@ export function AddJobFormDialog({
     scrollToNew.current = false;
     const last = fields[fields.length - 1];
     if (!last) return;
+
     rowsScrollRef.current?.scrollTo({ left: 0, behavior: "smooth" });
-    document
-      .getElementById(`job-item-${last.id}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+    // scrollIntoView() also scrolls the page behind the dialog on mobile,
+    // which makes the whole dialog jump. Scroll only our own container.
+    const container = bodyScrollRef.current;
+    const row = document.getElementById(`job-item-${last.id}`);
+    if (!container || !row) return;
+    const c = container.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    if (r.bottom > c.bottom) {
+      container.scrollTo({
+        top: container.scrollTop + (r.bottom - c.bottom) + 12,
+        behavior: "smooth",
+      });
+    } else if (r.top < c.top) {
+      container.scrollTo({
+        top: container.scrollTop - (c.top - r.top) - 12,
+        behavior: "smooth",
+      });
+    }
   }, [fields]);
 
   // ── Save ──
@@ -405,13 +467,19 @@ export function AddJobFormDialog({
       locationId: data.locationId,
       customerId: data.customerId,
       bookSerialNo: data.bookSerialNo.trim(),
-      items: data.items.map((it) => ({
-        jobCode: it.jobCode.trim(),
-        jobNameId: it.jobNameId,
-        lpoNumber: it.lpoNumber.trim(),
-        remark: (it.remark ?? "").trim(),
-        amount: Number(it.amount),
-      })),
+      items: data.items.map((it) => {
+        const isVatApplicable =
+          it.isVatApplicable && Number(it.vatPercentage) > 0;
+        return {
+          jobCode: it.jobCode.trim(),
+          jobNameId: it.jobNameId,
+          lpoNumber: it.lpoNumber.trim(),
+          remark: (it.remark ?? "").trim(),
+          amount: Number(it.amount),
+          isVatApplicable,
+          vatPercentage: isVatApplicable ? Number(it.vatPercentage) : 0,
+        };
+      }),
       hardCopyImageUrls: data.hardCopyImageUrls,
     };
 
@@ -426,7 +494,10 @@ export function AddJobFormDialog({
     if (!value && saving) return; // don't close mid-save
     if (
       !value &&
-      (addLocationOpen || addCustomerOpen || addJobNameRowIndex !== null)
+      (addLocationOpen ||
+        addCustomerOpen ||
+        addJobNameRowIndex !== null ||
+        numberSettingOpen)
     ) {
       return;
     }
@@ -440,6 +511,7 @@ export function AddJobFormDialog({
       setAddLocationOpen(false);
       setAddCustomerOpen(false);
       setAddJobNameRowIndex(null);
+      setNumberSettingOpen(false);
     }
   }
 
@@ -466,9 +538,30 @@ export function AddJobFormDialog({
 
   // Add: start empty with today's date (effect => prerender-safe)
   useEffect(() => {
-    if (open && !isEdit) form.reset(getEmpty());
+    if (!(open && !isEdit)) return;
+    const autoSerial =
+      numberSetting?.mode === "Auto"
+        ? `${numberSetting.prefix ?? ""}${
+            numberSetting.nextNumberRaw ?? numberSetting.nextNumber ?? ""
+          }`
+        : "";
+    form.reset({
+      ...getEmpty(),
+      bookSerialNo: autoSerial,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isEdit]);
+
+  // Fill bookSerialNo once /number-settings resolves (or updates) in Auto mode
+  useEffect(() => {
+    if (!open || isEdit || !numberSetting) return;
+    if (numberSetting.mode === "Auto") {
+      const serial = `${numberSetting.prefix ?? ""}${
+        numberSetting.nextNumberRaw ?? numberSetting.nextNumber ?? ""
+      }`;
+      form.setValue("bookSerialNo", serial);
+    }
+  }, [open, isEdit, numberSetting, form]);
 
   const waitingForData = isEdit && !jobForm && isFetching && !jobFormData;
 
@@ -483,12 +576,18 @@ export function AddJobFormDialog({
       <Dialog open={open} onOpenChange={onclose}>
         <DialogContent
           aria-describedby={undefined}
-          className="
-            flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] flex-col
-            gap-0 overflow-hidden rounded-[16px] border-0 bg-[#EFEFEF] p-0 font-poppins
-            sm:max-h-[90dvh] sm:w-[calc(100%-3rem)] sm:max-w-[640px] sm:rounded-[20px]
-            md:max-w-[760px] lg:max-w-[980px] xl:max-w-[1180px]
-          "
+          className={cn(
+            "flex flex-col gap-0 overflow-hidden border-0 bg-[#EFEFEF] p-0 font-poppins",
+            // Phones: pin all four edges instead of centring with translate,
+            // so the dialog stays still when the keyboard opens/closes or
+            // the browser toolbar shows/hides.
+            "max-sm:inset-2 max-sm:top-2 max-sm:right-2 max-sm:bottom-2 max-sm:left-2",
+            "max-sm:h-auto max-sm:max-h-none max-sm:w-auto max-sm:max-w-none",
+            "max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-[16px]",
+            // sm and up: centred dialog as before
+            "sm:max-h-[90dvh] sm:w-[calc(100%-3rem)] sm:max-w-[640px] sm:rounded-[20px]",
+            "md:max-w-[760px] lg:max-w-[980px] xl:max-w-[1180px]",
+          )}
         >
           <DialogHeader className="shrink-0 border-b border-[#D5D5D5] px-4 pb-3 pt-4 pr-12 text-left sm:px-6 sm:pt-5">
             <DialogTitle className="text-[14px] font-semibold text-black sm:text-[16px]">
@@ -498,7 +597,7 @@ export function AddJobFormDialog({
 
           {waitingForData ? (
             <div
-              className="flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6"
+              className="flex flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6"
               aria-busy="true"
             >
               {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -512,14 +611,25 @@ export function AddJobFormDialog({
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(handleSubmit)}
-                className="flex min-h-0 flex-1 flex-col"
+                className={cn(
+                  "flex min-h-0 min-w-0 flex-1 flex-col",
+                  // iOS Safari zooms the page when an input under 16px is
+                  // focused, which is what shifts the form around. 16px on
+                  // phones only; your normal sizes apply from sm up.
+                  "max-sm:[&_input]:text-base max-sm:[&_textarea]:text-base max-sm:[&_select]:text-base",
+                  // Native date inputs on iOS have a wide intrinsic width
+                  "[&_input[type=date]]:min-w-0 [&_input[type=date]]:appearance-none",
+                )}
                 noValidate
               >
-                {/* Scrollable body */}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-                  <div className="flex flex-col gap-5">
+                {/* Scrollable body — vertical only, never sideways */}
+                <div
+                  ref={bodyScrollRef}
+                  className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5"
+                >
+                  <div className="flex min-w-0 flex-col gap-5">
                     {/* Row 1: Date + Location */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className={FIELD_GRID}>
                       <FormInput
                         type="date"
                         label="Date"
@@ -556,7 +666,7 @@ export function AddJobFormDialog({
                     </div>
 
                     {/* Row 2: Customer + Book Serial No */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className={FIELD_GRID}>
                       <FormCombobox
                         name="customerId"
                         label="Customer Name"
@@ -582,18 +692,55 @@ export function AddJobFormDialog({
                           ) || undefined
                         }
                       />
-                      <FormInput
-                        type="text"
-                        label="Book Serial No"
+                      <FormField
+                        control={form.control}
                         name="bookSerialNo"
-                        placeholder="Enter book serial number"
-                        value={form.watch("bookSerialNo")}
-                        required
+                        render={({ field }) => (
+                          <FormItem className="flex min-h-[63px] w-full min-w-0 max-w-[508px] flex-col gap-[10px] space-y-0">
+                            <FormLabel className="flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black">
+                              Book Serial No
+                              <span className="text-[12px] font-medium text-red-500">
+                                *
+                              </span>
+                            </FormLabel>
+                            <div className="flex w-full min-w-0 items-stretch gap-2">
+                              <FormControl>
+                                <Input
+                                  {...field}
+                                  type="text"
+                                  required
+                                  readOnly={isAutoSerial}
+                                  placeholder={
+                                    isAutoSerial
+                                      ? "Auto-generated"
+                                      : "Enter book serial number"
+                                  }
+                                  value={field.value ?? ""}
+                                  className={cn(
+                                    "min-w-0 flex-1",
+                                    isAutoSerial &&
+                                      "cursor-default bg-[#E6E6E6] text-[#333333]",
+                                  )}
+                                />
+                              </FormControl>
+                              <button
+                                type="button"
+                                aria-label="Configure serial number settings"
+                                title="Serial number settings"
+                                onClick={() => setNumberSettingOpen(true)}
+                                className="flex size-9 shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <Settings className="size-4" />
+                              </button>
+                            </div>
+                            <FormMessage className="text-[12px]" />
+                          </FormItem>
+                        )}
                       />
                     </div>
 
-                    {/* Row 3: Job items (same table layout on every screen) */}
-                    <section className="flex flex-col gap-3">
+                    {/* Row 3: Job items */}
+                    <section className="flex min-w-0 flex-col gap-3">
                       <div className="flex items-center justify-between gap-2 border-t border-[#D5D5D5] pt-4">
                         <p className={labelCls}>
                           Job Items
@@ -610,10 +757,10 @@ export function AddJobFormDialog({
 
                       <div
                         ref={rowsScrollRef}
-                        className="lg:overflow-x-auto lg:overscroll-x-contain lg:rounded-[12px] lg:border lg:border-[#D5D5D5] lg:bg-[#EFEFEF] lg:[-webkit-overflow-scrolling:touch]"
+                        className="min-w-0 lg:overflow-x-auto lg:overscroll-x-contain lg:rounded-[12px] lg:border lg:border-[#D5D5D5] lg:bg-[#EFEFEF] lg:[-webkit-overflow-scrolling:touch]"
                       >
                         <div
-                          className={`flex flex-col gap-3 lg:gap-0 lg:divide-y lg:divide-[#E0E0E0] ${TABLE_MIN_W}`}
+                          className={`flex min-w-0 flex-col gap-3 lg:gap-0 lg:divide-y lg:divide-[#E0E0E0] ${TABLE_MIN_W}`}
                         >
                           {/* Header row */}
                           <div
@@ -644,7 +791,7 @@ export function AddJobFormDialog({
                               <div
                                 key={field.id}
                                 id={`job-item-${field.id}`}
-                                className={`grid scroll-mt-2 grid-cols-2 items-start rounded-[12px] border border-[#D5D5D5] bg-white p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-3 lg:py-3 ${GRID_GAP} ${COLS} ${HIDE_ROW_LABELS}`}
+                                className={`grid min-w-0 grid-cols-2 items-start rounded-[12px] border border-[#D5D5D5] bg-white p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-3 lg:py-3 ${GRID_GAP} ${COLS} ${HIDE_ROW_LABELS}`}
                               >
                                 {/* # */}
                                 <span className="order-1 flex h-8 items-center text-[12px] font-semibold text-[#585858] lg:order-none lg:text-[#848484]">
@@ -732,16 +879,70 @@ export function AddJobFormDialog({
                                 </div>
 
                                 <div className="order-8 col-span-1 min-w-0 lg:order-none">
-                                  <FormInput
-                                    type="number"
-                                    label="VAT %"
-                                    name={`items.${index}.vatPercentage`}
-                                    placeholder="5"
-                                    value={form.watch(
-                                      `items.${index}.vatPercentage`,
-                                    )}
-                                    required
-                                  />
+                                  {(() => {
+                                    const isVat =
+                                      watchedItems[index]?.isVatApplicable;
+                                    const vatPct =
+                                      watchedItems[index]?.vatPercentage;
+                                    const selectVal =
+                                      isVat === false || vatPct === 0
+                                        ? "0"
+                                        : String(vatPct ?? DEFAULT_VAT);
+                                    const vatOptions =
+                                      selectVal !== "0" && selectVal !== "5"
+                                        ? [
+                                            ...VAT_OPTIONS,
+                                            {
+                                              label: `${selectVal}%`,
+                                              value: selectVal,
+                                            },
+                                          ]
+                                        : VAT_OPTIONS;
+
+                                    return (
+                                      <FormCombobox
+                                        name={`items.${index}.vatPercentage`}
+                                        label="VAT"
+                                        placeholder="Select VAT"
+                                        options={vatOptions}
+                                        value={selectVal}
+                                        valueLabel={
+                                          selectVal === "0"
+                                            ? "Non VAT"
+                                            : `${selectVal}%`
+                                        }
+                                        searchable={false}
+                                        required
+                                        onChange={(val) => {
+                                          if (val === "0") {
+                                            form.setValue(
+                                              `items.${index}.isVatApplicable`,
+                                              false,
+                                              { shouldValidate: true },
+                                            );
+                                            form.setValue(
+                                              `items.${index}.vatPercentage`,
+                                              0,
+                                              { shouldValidate: true },
+                                            );
+                                          } else {
+                                            const pct =
+                                              Number(val) || DEFAULT_VAT;
+                                            form.setValue(
+                                              `items.${index}.isVatApplicable`,
+                                              true,
+                                              { shouldValidate: true },
+                                            );
+                                            form.setValue(
+                                              `items.${index}.vatPercentage`,
+                                              pct,
+                                              { shouldValidate: true },
+                                            );
+                                          }
+                                        }}
+                                      />
+                                    );
+                                  })()}
                                 </div>
 
                                 {/* Total (read only) + VAT under it */}
@@ -755,7 +956,7 @@ export function AddJobFormDialog({
                                     </span>
                                   </div>
                                   <div
-                                    className="flex h-8 items-center justify-end rounded-[8px] border border-[#ACACAC] bg-[#E6E6E6] px-2"
+                                    className="flex h-8 min-w-0 items-center justify-end rounded-[8px] border border-[#ACACAC] bg-[#E6E6E6] px-2"
                                     aria-live="polite"
                                   >
                                     <span className="truncate text-[13px] font-semibold text-black">
@@ -810,15 +1011,19 @@ export function AddJobFormDialog({
                         <dl className="flex flex-col gap-2 text-[12px] sm:text-[13px]">
                           <div className="flex items-center justify-between gap-3 text-[#585858]">
                             <dt>Subtotal</dt>
-                            <dd>{formatAmount(totals.subtotal)}</dd>
+                            <dd className="min-w-0 truncate">
+                              {formatAmount(totals.subtotal)}
+                            </dd>
                           </div>
                           <div className="flex items-center justify-between gap-3 text-[#585858]">
                             <dt>VAT</dt>
-                            <dd>{formatAmount(totals.vat)}</dd>
+                            <dd className="min-w-0 truncate">
+                              {formatAmount(totals.vat)}
+                            </dd>
                           </div>
                           <div className="flex items-center justify-between gap-3 border-t border-[#D5D5D5] pt-2 text-black">
                             <dt className="font-semibold">Grand Total</dt>
-                            <dd className="text-[15px] font-semibold sm:text-[16px]">
+                            <dd className="min-w-0 truncate text-[15px] font-semibold sm:text-[16px]">
                               {formatAmount(totals.grand)}
                             </dd>
                           </div>
@@ -827,7 +1032,7 @@ export function AddJobFormDialog({
                     </section>
 
                     {/* Images */}
-                    <div className="border-t border-[#D5D5D5] pt-4">
+                    <div className="min-w-0 border-t border-[#D5D5D5] pt-4">
                       <FormImageUpload
                         name="hardCopyImageUrls"
                         label="Hard Copy Images"
@@ -900,6 +1105,21 @@ export function AddJobFormDialog({
             created._id,
             { shouldValidate: true },
           );
+        }}
+      />
+      <NumberSettingModal
+        open={numberSettingOpen}
+        onClose={() => setNumberSettingOpen(false)}
+        settingId={numberSetting?._id}
+        onSaveSuccess={({ mode, serialNumber }) => {
+          if (isEdit) return;
+          if (mode === "Auto") {
+            form.setValue("bookSerialNo", serialNumber, {
+              shouldValidate: true,
+            });
+          } else {
+            form.setValue("bookSerialNo", "", { shouldValidate: false });
+          }
         }}
       />
     </>
