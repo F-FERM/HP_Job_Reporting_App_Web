@@ -25,6 +25,7 @@ export const useAddJobForm = ({
     onSuccess: (_data: { api_id: number }) => {
       toast.success("Job created successfully");
       queryClient.invalidateQueries({ queryKey: ["jobformList"] });
+      queryClient.invalidateQueries({ queryKey: ["numberSettings"] });
       form.reset();
       onOpenChange(false);
     },
