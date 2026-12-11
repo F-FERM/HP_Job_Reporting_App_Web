@@ -57,6 +57,7 @@ export interface Item {
   lpoNumber: string;
   remark: string;
   amount: number;
+  isVatApplicable?: boolean;
   vatPercentage: number;
   vatAmount: number;
   totalAmount: number;

@@ -10,7 +10,7 @@ import {
 import { Form } from "@/src/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Settings, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -21,11 +21,13 @@ import { useAddJobForm } from "@/src/api/job-form/hooks/create.hook";
 import { useEditJobForm } from "@/src/api/job-form/hooks/update.hook";
 import { ListJobNamesApi } from "@/src/api/job-names/api/getAll";
 import { ListLocationApi } from "@/src/api/location/api/getAll";
+import { ListNumberSettingsApi } from "@/src/api/number-settings/api/getAll";
 
 import { AddJobFormPayload } from "@/src/interfaces/job-form/create.type";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import { cn } from "@/src/lib/utils";
 import {
   calcItem,
   DEFAULT_VAT,
@@ -38,8 +40,17 @@ import FormCombobox from "../form/FormCombobox";
 import FormInput from "../form/FormInput";
 import { AddJobNameDialog } from "../job-names/AddJobNameDialogue";
 import { AddLocationDialog } from "../location/AddLocationDialogue";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "../ui/form";
+import { Input } from "../ui/input";
 import { LoadingButton } from "../ui/LoadinButton";
 import FormImageUpload from "./FormImageUpload";
+import NumberSettingModal from "./NumberSettingModal";
 
 const OPTIONS_LIMIT = 100;
 const MAX_IMAGES = 5;
@@ -76,9 +87,8 @@ const itemSchema = z.object({
   amount: num("Amount is required", (n) =>
     n > 0 ? null : "Enter an amount greater than 0",
   ),
-  vatPercentage: num("VAT is required", (n) =>
-    n >= 0 && n <= 100 ? null : "VAT must be between 0 and 100",
-  ),
+  isVatApplicable: z.boolean(),
+  vatPercentage: z.number().min(0).max(100),
 });
 
 const formSchema = z.object({
@@ -114,6 +124,7 @@ const newItem = (): JobItemData => ({
   lpoNumber: "",
   remark: "",
   amount: "",
+  isVatApplicable: true,
   vatPercentage: DEFAULT_VAT,
 });
 
@@ -142,15 +153,26 @@ const toFormValues = (j: JobForm): JobFormData => ({
   customerId: j.customerId?._id ?? "",
   bookSerialNo: j.bookSerialNo ?? "",
   items: j.items?.length
-    ? j.items.map((it) => ({
-        jobCode: it.jobCode ?? "",
-        jobNameId: it.jobNameId?._id ?? "",
-        lpoNumber: it.lpoNumber ?? "",
-        remark: it.remark ?? "",
-        amount: typeof it.amount === "number" ? it.amount : "",
-        vatPercentage:
-          typeof it.vatPercentage === "number" ? it.vatPercentage : DEFAULT_VAT,
-      }))
+    ? j.items.map((it) => {
+        const isVat =
+          it.isVatApplicable === false || it.vatPercentage === 0
+            ? false
+            : true;
+        const vatPct = isVat
+          ? typeof it.vatPercentage === "number" && it.vatPercentage > 0
+            ? it.vatPercentage
+            : DEFAULT_VAT
+          : 0;
+        return {
+          jobCode: it.jobCode ?? "",
+          jobNameId: it.jobNameId?._id ?? "",
+          lpoNumber: it.lpoNumber ?? "",
+          remark: it.remark ?? "",
+          amount: typeof it.amount === "number" ? it.amount : "",
+          isVatApplicable: isVat,
+          vatPercentage: vatPct,
+        };
+      })
     : [newItem()],
   hardCopyImageUrls: j.hardCopyImageUrls ?? [],
 });
@@ -191,8 +213,8 @@ function useDebounce<T>(value: T, delay = 400) {
 
 
 const COLS =
-  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(68px,0.55fr)_minmax(105px,0.9fr)_36px]";
-const TABLE_MIN_W = "lg:min-w-[1060px]";
+  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(112px,0.85fr)_minmax(105px,0.9fr)_36px]";
+const TABLE_MIN_W = "lg:min-w-[1100px]";
 const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
 // On mobile/tablet (< lg) items stack as cards with visible labels;
 // on lg+ they align as table rows with sr-only labels.
@@ -205,9 +227,14 @@ const HEADERS: { label: string; required?: boolean }[] = [
   { label: "LPO Number", required: true },
   { label: "Note" },
   { label: "Amount", required: true },
-  { label: "VAT %", required: true },
+  { label: "VAT", required: true },
   { label: "Total" },
   { label: "" },
+];
+
+const VAT_OPTIONS = [
+  { label: "5%", value: "5" },
+  { label: "Non VAT", value: "0" },
 ];
 
 interface AddJobFormDialogProps {
@@ -248,6 +275,17 @@ export function AddJobFormDialog({
   const [addJobNameRowIndex, setAddJobNameRowIndex] = useState<number | null>(
     null,
   );
+  const [numberSettingOpen, setNumberSettingOpen] = useState(false);
+
+  // ── Number settings (auto / manual serial number) ──
+  const { data: numberSettingsRes } = useQuery({
+    queryKey: ["numberSettings"],
+    queryFn: ListNumberSettingsApi,
+    enabled: open,
+    retry: false,
+  });
+  const numberSetting = numberSettingsRes?.data?.[0];
+  const isAutoSerial = !isEdit && numberSetting?.mode === "Auto";
 
   // ── Dropdown search state ──
   const [customerSearch, setCustomerSearch] = useState("");
@@ -362,7 +400,10 @@ export function AddJobFormDialog({
   // ── Live totals ──
   const watchedItems = useWatch({ control: form.control, name: "items" }) ?? [];
   const rowFigures = watchedItems.map((it) =>
-    calcItem(it?.amount, it?.vatPercentage),
+    calcItem(
+      it?.amount,
+      it?.isVatApplicable === false ? 0 : it?.vatPercentage,
+    ),
   );
   const totals = sumFigures(rowFigures);
 
@@ -405,13 +446,19 @@ export function AddJobFormDialog({
       locationId: data.locationId,
       customerId: data.customerId,
       bookSerialNo: data.bookSerialNo.trim(),
-      items: data.items.map((it) => ({
-        jobCode: it.jobCode.trim(),
-        jobNameId: it.jobNameId,
-        lpoNumber: it.lpoNumber.trim(),
-        remark: (it.remark ?? "").trim(),
-        amount: Number(it.amount),
-      })),
+      items: data.items.map((it) => {
+        const isVatApplicable =
+          it.isVatApplicable && Number(it.vatPercentage) > 0;
+        return {
+          jobCode: it.jobCode.trim(),
+          jobNameId: it.jobNameId,
+          lpoNumber: it.lpoNumber.trim(),
+          remark: (it.remark ?? "").trim(),
+          amount: Number(it.amount),
+          isVatApplicable,
+          vatPercentage: isVatApplicable ? Number(it.vatPercentage) : 0,
+        };
+      }),
       hardCopyImageUrls: data.hardCopyImageUrls,
     };
 
@@ -426,7 +473,10 @@ export function AddJobFormDialog({
     if (!value && saving) return; // don't close mid-save
     if (
       !value &&
-      (addLocationOpen || addCustomerOpen || addJobNameRowIndex !== null)
+      (addLocationOpen ||
+        addCustomerOpen ||
+        addJobNameRowIndex !== null ||
+        numberSettingOpen)
     ) {
       return;
     }
@@ -440,6 +490,7 @@ export function AddJobFormDialog({
       setAddLocationOpen(false);
       setAddCustomerOpen(false);
       setAddJobNameRowIndex(null);
+      setNumberSettingOpen(false);
     }
   }
 
@@ -466,9 +517,30 @@ export function AddJobFormDialog({
 
   // Add: start empty with today's date (effect => prerender-safe)
   useEffect(() => {
-    if (open && !isEdit) form.reset(getEmpty());
+    if (!(open && !isEdit)) return;
+    const autoSerial =
+      numberSetting?.mode === "Auto"
+        ? `${numberSetting.prefix ?? ""}${
+            numberSetting.nextNumberRaw ?? numberSetting.nextNumber ?? ""
+          }`
+        : "";
+    form.reset({
+      ...getEmpty(),
+      bookSerialNo: autoSerial,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isEdit]);
+
+  // Fill bookSerialNo once /number-settings resolves (or updates) in Auto mode
+  useEffect(() => {
+    if (!open || isEdit || !numberSetting) return;
+    if (numberSetting.mode === "Auto") {
+      const serial = `${numberSetting.prefix ?? ""}${
+        numberSetting.nextNumberRaw ?? numberSetting.nextNumber ?? ""
+      }`;
+      form.setValue("bookSerialNo", serial);
+    }
+  }, [open, isEdit, numberSetting, form]);
 
   const waitingForData = isEdit && !jobForm && isFetching && !jobFormData;
 
@@ -582,13 +654,50 @@ export function AddJobFormDialog({
                           ) || undefined
                         }
                       />
-                      <FormInput
-                        type="text"
-                        label="Book Serial No"
+                      <FormField
+                        control={form.control}
                         name="bookSerialNo"
-                        placeholder="Enter book serial number"
-                        value={form.watch("bookSerialNo")}
-                        required
+                        render={({ field }) => (
+                          <FormItem className="flex min-h-[63px] w-full max-w-[508px] flex-col gap-[10px] space-y-0">
+                            <FormLabel className="flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black">
+                              Book Serial No
+                              <span className="text-[12px] font-medium text-red-500">
+                                *
+                              </span>
+                            </FormLabel>
+                            <div className="flex w-full min-w-0 items-stretch gap-2">
+                              <FormControl>
+                                <Input
+                                  {...field}
+                                  type="text"
+                                  required
+                                  readOnly={isAutoSerial}
+                                  placeholder={
+                                    isAutoSerial
+                                      ? "Auto-generated"
+                                      : "Enter book serial number"
+                                  }
+                                  value={field.value ?? ""}
+                                  className={cn(
+                                    "min-w-0 flex-1",
+                                    isAutoSerial &&
+                                      "cursor-default bg-[#E6E6E6] text-[#333333]",
+                                  )}
+                                />
+                              </FormControl>
+                              <button
+                                type="button"
+                                aria-label="Configure serial number settings"
+                                title="Serial number settings"
+                                onClick={() => setNumberSettingOpen(true)}
+                                className="flex aspect-square shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <Settings className="size-4" />
+                              </button>
+                            </div>
+                            <FormMessage className="text-[12px]" />
+                          </FormItem>
+                        )}
                       />
                     </div>
 
@@ -732,16 +841,70 @@ export function AddJobFormDialog({
                                 </div>
 
                                 <div className="order-8 col-span-1 min-w-0 lg:order-none">
-                                  <FormInput
-                                    type="number"
-                                    label="VAT %"
-                                    name={`items.${index}.vatPercentage`}
-                                    placeholder="5"
-                                    value={form.watch(
-                                      `items.${index}.vatPercentage`,
-                                    )}
-                                    required
-                                  />
+                                  {(() => {
+                                    const isVat =
+                                      watchedItems[index]?.isVatApplicable;
+                                    const vatPct =
+                                      watchedItems[index]?.vatPercentage;
+                                    const selectVal =
+                                      isVat === false || vatPct === 0
+                                        ? "0"
+                                        : String(vatPct ?? DEFAULT_VAT);
+                                    const vatOptions =
+                                      selectVal !== "0" && selectVal !== "5"
+                                        ? [
+                                            ...VAT_OPTIONS,
+                                            {
+                                              label: `${selectVal}%`,
+                                              value: selectVal,
+                                            },
+                                          ]
+                                        : VAT_OPTIONS;
+
+                                    return (
+                                      <FormCombobox
+                                        name={`items.${index}.vatPercentage`}
+                                        label="VAT"
+                                        placeholder="Select VAT"
+                                        options={vatOptions}
+                                        value={selectVal}
+                                        valueLabel={
+                                          selectVal === "0"
+                                            ? "Non VAT"
+                                            : `${selectVal}%`
+                                        }
+                                        searchable={false}
+                                        required
+                                        onChange={(val) => {
+                                          if (val === "0") {
+                                            form.setValue(
+                                              `items.${index}.isVatApplicable`,
+                                              false,
+                                              { shouldValidate: true },
+                                            );
+                                            form.setValue(
+                                              `items.${index}.vatPercentage`,
+                                              0,
+                                              { shouldValidate: true },
+                                            );
+                                          } else {
+                                            const pct =
+                                              Number(val) || DEFAULT_VAT;
+                                            form.setValue(
+                                              `items.${index}.isVatApplicable`,
+                                              true,
+                                              { shouldValidate: true },
+                                            );
+                                            form.setValue(
+                                              `items.${index}.vatPercentage`,
+                                              pct,
+                                              { shouldValidate: true },
+                                            );
+                                          }
+                                        }}
+                                      />
+                                    );
+                                  })()}
                                 </div>
 
                                 {/* Total (read only) + VAT under it */}
@@ -900,6 +1063,21 @@ export function AddJobFormDialog({
             created._id,
             { shouldValidate: true },
           );
+        }}
+      />
+      <NumberSettingModal
+        open={numberSettingOpen}
+        onClose={() => setNumberSettingOpen(false)}
+        settingId={numberSetting?._id}
+        onSaveSuccess={({ mode, serialNumber }) => {
+          if (isEdit) return;
+          if (mode === "Auto") {
+            form.setValue("bookSerialNo", serialNumber, {
+              shouldValidate: true,
+            });
+          } else {
+            form.setValue("bookSerialNo", "", { shouldValidate: false });
+          }
         }}
       />
     </>
