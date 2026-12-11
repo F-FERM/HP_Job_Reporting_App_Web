@@ -5,7 +5,7 @@ import { useDeleteJobName } from "@/src/api/job-names/hooks/delete.hook";
 import { Button } from "@/src/components/ui/button";
 import { JobNames } from "@/src/interfaces/job-names/getAll.type";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import jobNameIcon from "../../../public/logo/logo.png";
+import jobNameIcon from "../../../public/icons/JOB Name Managment.png";
 import { CalendarDays, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
