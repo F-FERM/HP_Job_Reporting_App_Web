@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ReactNode, startTransition, useEffect, useState } from "react";
-import jobFormIcon from "../../../public/logo/logo.png";
+import jobFormIcon from "../../../public/icons/JOB Managment.png";
 
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { ConfirmationDialog } from "../common/ConfirmationDialogue";
