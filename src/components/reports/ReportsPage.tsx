@@ -23,7 +23,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import reportIcon from "../../../public/icons/Reports & Search.png";
+import reportIcon from "../../../public/icons/Reports.png";
 import NoPermission from "../common/NoPermission";
 import PageHeader from "../common/PageHeader";
 import { PaginationComponent } from "../common/PaginationComponent";
@@ -462,6 +462,7 @@ export default function ReportsPage() {
                 </Label>
                 <Input
                   id="report-date-from"
+                  placeholder="Start Date"
                   type="date"
                   value={dateFrom}
                   max={dateTo || undefined}
@@ -480,6 +481,7 @@ export default function ReportsPage() {
                 <Input
                   id="report-date-to"
                   type="date"
+                  placeholder="End Date"
                   value={dateTo}
                   min={dateFrom || undefined}
                   onChange={(e) => {

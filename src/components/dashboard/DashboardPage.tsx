@@ -2,14 +2,10 @@
 
 import { GetJobsDashboardApi } from "@/src/api/job-form/api/dashboard";
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
-import {
-  DashboardAmountRange,
-  DashboardDailyTrendItem,
-} from "@/src/interfaces/job-form/dashboard.type";
+import { DashboardDailyTrendItem } from "@/src/interfaces/job-form/dashboard.type";
 import { formatAmount } from "@/src/utility/JobForm";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-  BarChart3,
   Briefcase,
   CalendarDays,
   ExternalLink,
@@ -30,22 +26,22 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import dashboardIcon from "../../../public/logo/logo.png";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import dashboardIcon from "../../../public/icons/dashboad.png";
 import NoPermission from "../common/NoPermission";
 import PageHeader from "../common/PageHeader";
 import ErrorHandling from "../Error/ErrorHandling";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Skeleton } from "../ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableEmpty,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../ui/table";
 
 /* ───────────────────────── Date helpers ───────────────────────── */
 
@@ -76,11 +72,10 @@ const toIsoLocalDate = (d: Date) => {
   return `${yyyy}-${mm}-${dd}`;
 };
 
-/** First and last day of the current month, e.g. 2026-12-01 → 2026-12-31 */
+/** First and last day of the current month */
 const getCurrentMonthRange = () => {
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
-  // Day 0 of next month = last day of this month (handles 28/29/30/31)
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   return { start: toIsoLocalDate(first), end: toIsoLocalDate(last) };
 };
@@ -104,12 +99,14 @@ const getClientRange = (): DateRangeState => {
 };
 
 const labelCls = "text-[12px] font-medium text-[#585858]";
-// text-base below sm stops iOS Safari from zooming on focus; min-w-0/max-w-full
-// stops the native date control from pushing the grid wider than the screen.
+// text-base below sm stops iOS Safari from zooming on focus
 const dateInputCls =
   "block h-10 w-full min-w-0 max-w-full appearance-none rounded-lg border-[#D5D5D5] bg-white px-3 text-base text-black focus-visible:border-primary sm:h-9 sm:text-[13px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-datetime-edit]:p-0";
 const thCls =
-  "bg-[#EAEFF5] px-4 py-3 text-[12px] font-semibold whitespace-nowrap text-[#1E293B]";
+  "sticky top-0 z-10 bg-[#EAEFF5] px-3 py-3 text-left text-[12px] font-semibold whitespace-nowrap text-[#1E293B] shadow-[0_1px_0_#D5D5D5] sm:px-4";
+const tdCls = "px-3 py-3 align-top sm:px-4";
+// Lets very long unbroken names or amounts wrap instead of overflowing
+const wrapCls = "min-w-0 [overflow-wrap:anywhere]";
 
 /* ───────────────────────── Page ───────────────────────── */
 
@@ -122,7 +119,6 @@ export default function DashboardPage() {
   } = usePermissions(MODULES.REPORT);
   const { canRead: canReadJobEntry } = usePermissions(MODULES.JOB_ENTRY_FORM);
 
-  // Default range: 1st → last day of the current month (client-only snapshot keeps prerender pure)
   const defaultRange = useSyncExternalStore(
     subscribeNoop,
     getClientRange,
@@ -135,13 +131,15 @@ export default function DashboardPage() {
   const startDate = customRange ? customRange.start : defaultRange.start;
   const endDate = customRange ? customRange.end : defaultRange.end;
 
-  const [selectedTrendDate, setSelectedTrendDate] = useState<string | null>(
-    null,
-  );
-
   const canViewDashboard = canReadReport || canReadJobEntry;
 
-  const { data: res, isLoading, isPlaceholderData, isError, error } = useQuery({
+  const {
+    data: res,
+    isLoading,
+    isPlaceholderData,
+    isError,
+    error,
+  } = useQuery({
     queryKey: ["jobsDashboard", startDate, endDate],
     queryFn: () =>
       GetJobsDashboardApi({
@@ -164,7 +162,6 @@ export default function DashboardPage() {
   const byLocation = dashboard?.byLocation ?? [];
   const byCustomer = dashboard?.byCustomer ?? [];
   const byUser = dashboard?.byUser ?? [];
-  const amountRanges = dashboard?.amountRanges ?? [];
   const recentEntries = dashboard?.recentEntries ?? [];
 
   const fadeCls = isPlaceholderData ? "opacity-60" : "";
@@ -197,10 +194,7 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
-          {/* Date filter bar
-              < 400px  : stacked, full-width inputs
-              400–1023 : two equal columns filling the width
-              lg+      : single row, fixed 180px inputs, pushed to the right end */}
+          {/* Date filter */}
           <section className="min-w-0 rounded-[10px] bg-[#EFEFEF] p-3 sm:p-4">
             <div className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:flex lg:items-end lg:justify-end lg:gap-4">
               <div className="flex min-w-0 flex-col gap-1.5 lg:w-[180px]">
@@ -212,14 +206,12 @@ export default function DashboardPage() {
                   type="date"
                   value={startDate}
                   max={endDate || undefined}
-                  onChange={(e) => {
-                    setCustomRange({ start: e.target.value, end: endDate });
-                    setSelectedTrendDate(null);
-                  }}
+                  onChange={(e) =>
+                    setCustomRange({ start: e.target.value, end: endDate })
+                  }
                   className={dateInputCls}
                 />
               </div>
-
               <div className="flex min-w-0 flex-col gap-1.5 lg:w-[180px]">
                 <Label htmlFor="dash-end-date" className={labelCls}>
                   End Date
@@ -229,19 +221,18 @@ export default function DashboardPage() {
                   type="date"
                   value={endDate}
                   min={startDate || undefined}
-                  onChange={(e) => {
-                    setCustomRange({ start: startDate, end: e.target.value });
-                    setSelectedTrendDate(null);
-                  }}
+                  onChange={(e) =>
+                    setCustomRange({ start: startDate, end: e.target.value })
+                  }
                   className={dateInputCls}
                 />
               </div>
             </div>
           </section>
 
-          {/* KPI Summary Cards */}
+          {/* KPI cards */}
           <section
-            className={`grid min-w-0 grid-cols-1 gap-2.5 transition-opacity min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-4 ${fadeCls}`}
+            className={`grid min-w-0 grid-cols-1 gap-2.5 transition-opacity min-[400px]:grid-cols-2 sm:gap-3 lg:grid-cols-4 ${fadeCls}`}
           >
             <KpiCard
               label="Final Total Amount"
@@ -277,24 +268,12 @@ export default function DashboardPage() {
             />
           </section>
 
-          {/* Daily Trend + Amount Ranges */}
-          <section
-            className={`grid min-w-0 grid-cols-1 gap-3 transition-opacity xl:grid-cols-12 ${fadeCls}`}
-          >
-            <div className="min-w-0 xl:col-span-7">
-              <DailyTrendCard
-                items={dailyTrend}
-                loading={isLoading}
-                selectedDate={selectedTrendDate}
-                onSelectDate={setSelectedTrendDate}
-              />
-            </div>
-            <div className="min-w-0 xl:col-span-5">
-              <AmountRangesCard ranges={amountRanges} loading={isLoading} />
-            </div>
+          {/* Daily trend bar chart */}
+          <section className={`min-w-0 transition-opacity ${fadeCls}`}>
+            <DailyTrendCard items={dailyTrend} loading={isLoading} />
           </section>
 
-          {/* Breakdowns: Location, Customer, User */}
+          {/* Breakdowns */}
           <section
             className={`grid min-w-0 grid-cols-1 gap-3 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${fadeCls}`}
           >
@@ -310,7 +289,6 @@ export default function DashboardPage() {
                 amount: loc.finalTotalAmount,
               }))}
             />
-
             <BreakdownCard
               title="By Customer"
               icon={<Users className="size-4 text-[#0D9488]" />}
@@ -324,7 +302,6 @@ export default function DashboardPage() {
                 amount: cust.finalTotalAmount,
               }))}
             />
-
             <BreakdownCard
               title="By User"
               icon={<UserCheck className="size-4 text-[#4F46E5]" />}
@@ -342,7 +319,7 @@ export default function DashboardPage() {
             />
           </section>
 
-          {/* Recent Entries */}
+          {/* Recent entries */}
           <section
             className={`min-w-0 overflow-hidden rounded-[10px] border border-[#D5D5D5] bg-white transition-opacity ${fadeCls}`}
           >
@@ -364,115 +341,47 @@ export default function DashboardPage() {
               )}
             </div>
 
-            {/* Mobile + tablet card list (table only from lg, so it never needs sideways scroll on tablets) */}
-            <ul className="divide-y divide-[#EFEFEF] lg:hidden">
-              {isLoading ? (
-                Array.from({ length: 4 }).map((_, i) => (
-                  <li key={i} className="flex flex-col gap-2 p-4">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-48 max-w-full" />
-                  </li>
-                ))
-              ) : recentEntries.length === 0 ? (
-                <li className="px-4 py-10 text-center text-[13px] text-[#848484]">
-                  No recent entries found.
-                </li>
-              ) : (
-                recentEntries.map((entry) => {
-                  const inner = (
-                    <>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-black">
-                            <span className="truncate">
-                              {entry.bookSerialNo || "-"}
-                            </span>
-                            {canReadJobEntry && (
-                              <ExternalLink className="size-3 shrink-0 text-[#848484]" />
-                            )}
-                          </p>
-                          <p className="mt-0.5 text-[12px] text-[#848484]">
-                            {formatDateShort(entry.date)}
-                          </p>
-                        </div>
-                        <p className="max-w-[55%] shrink-0 truncate text-right text-[13px] font-bold tabular-nums text-black min-[400px]:text-[14px]">
-                          AED {formatAmount(entry.finalTotalAmount)}
-                        </p>
-                      </div>
-                      <div className="mt-2.5 grid grid-cols-1 gap-x-3 gap-y-1.5 text-[12px] text-[#475569] min-[400px]:grid-cols-2">
-                        <p className="truncate font-medium text-black min-[400px]:col-span-2">
-                          {entry.customerName || "-"}
-                        </p>
-                        <p className="flex min-w-0 items-center gap-1">
-                          <MapPin className="size-3 shrink-0 text-[#94A3B8]" />
-                          <span className="truncate">
-                            {entry.locationName || "-"}
-                          </span>
-                        </p>
-                        <p className="flex min-w-0 items-center gap-1 min-[400px]:justify-end">
-                          <UserCheck className="size-3 shrink-0 text-[#94A3B8]" />
-                          <span className="truncate">
-                            {entry.creatorName || "-"}
-                          </span>
-                        </p>
-                      </div>
-                    </>
-                  );
-
-                  return (
-                    <li key={entry._id} className="min-w-0">
-                      {canReadJobEntry ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            router.push(`/job-reporting/job-entry/${entry._id}`)
-                          }
-                          className="block w-full min-w-0 p-3 text-left transition-colors hover:bg-[#EDF2FF]/60 active:bg-[#EDF2FF] sm:p-4"
-                        >
-                          {inner}
-                        </button>
-                      ) : (
-                        <div className="p-3 sm:p-4">{inner}</div>
-                      )}
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-
-            {/* Desktop table */}
-            <div className="hidden overflow-x-auto lg:block">
-              <Table className="min-w-[740px]">
-                <TableHeader>
-                  <TableRow className="border-b border-[#D5D5D5] bg-[#EAEFF5] hover:bg-[#EAEFF5]">
-                    <TableHead className={thCls}>Date</TableHead>
-                    <TableHead className={thCls}>Book Serial No</TableHead>
-                    <TableHead className={thCls}>Customer</TableHead>
-                    <TableHead className={thCls}>Location</TableHead>
-                    <TableHead className={thCls}>Created By</TableHead>
-                    <TableHead className={`${thCls} text-right`}>
-                      Final Total
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            {/* One table for all screens: scrolls left-right and top-bottom */}
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Recent entries table"
+              className="max-h-[420px] w-full overflow-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] sm:max-h-[480px]"
+            >
+              <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[12px] text-[#334155] lg:text-[13px]">
+                <thead>
+                  <tr>
+                    <th className={thCls}>Date</th>
+                    <th className={thCls}>Book Serial No</th>
+                    <th className={thCls}>Customer</th>
+                    <th className={thCls}>Location</th>
+                    <th className={thCls}>Created By</th>
+                    <th className={`${thCls} !text-right`}>Final Total</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_td]:border-b [&_td]:border-[#EFEFEF]">
                   {isLoading ? (
                     Array.from({ length: 4 }).map((_, i) => (
-                      <TableRow key={i} className="border-b border-[#EFEFEF]">
+                      <tr key={i}>
                         {Array.from({ length: 6 }).map((__, c) => (
-                          <TableCell key={c} className="px-4 py-3">
-                            <Skeleton className="h-4 w-full max-w-[110px]" />
-                          </TableCell>
+                          <td key={c} className={tdCls}>
+                            <Skeleton className="h-4 w-full min-w-[70px]" />
+                          </td>
                         ))}
-                      </TableRow>
+                      </tr>
                     ))
                   ) : recentEntries.length === 0 ? (
-                    <TableEmpty colSpan={6}>
-                      No recent entries found.
-                    </TableEmpty>
+                    <tr>
+                      <td colSpan={6} className="py-10 text-[#848484]">
+                        {/* stays in view while the table is scrolled sideways */}
+                        <span className="sticky left-4">
+                          No recent entries found.
+                        </span>
+                      </td>
+                    </tr>
                   ) : (
-                    recentEntries.map((entry, idx) => (
-                      <TableRow
+                    recentEntries.map((entry) => (
+                      <tr
                         key={entry._id}
                         onClick={
                           canReadJobEntry
@@ -482,42 +391,50 @@ export default function DashboardPage() {
                                 )
                             : undefined
                         }
-                        className={`border-b border-[#EFEFEF] text-[12px] text-[#334155] lg:text-[13px] ${
-                          idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"
-                        } ${
+                        className={`even:bg-[#F8FAFC] ${
                           canReadJobEntry
                             ? "cursor-pointer hover:bg-[#EDF2FF]/60"
-                            : "hover:bg-[#F1F5F9]"
+                            : ""
                         }`}
                       >
-                        <TableCell className="whitespace-nowrap px-4 py-3 text-[#475569]">
+                        <td className={`${tdCls} whitespace-nowrap`}>
                           {formatDateShort(entry.date)}
-                        </TableCell>
-                        <TableCell className="px-4 py-3 font-medium text-black">
+                        </td>
+                        <td
+                          className={`${tdCls} whitespace-nowrap font-medium text-black`}
+                        >
                           <span className="inline-flex items-center gap-1.5">
-                            <span>{entry.bookSerialNo || "-"}</span>
+                            {entry.bookSerialNo || "-"}
                             {canReadJobEntry && (
                               <ExternalLink className="size-3 shrink-0 text-[#848484]" />
                             )}
                           </span>
-                        </TableCell>
-                        <TableCell className="max-w-[200px] truncate px-4 py-3 font-medium text-black">
-                          {entry.customerName || "-"}
-                        </TableCell>
-                        <TableCell className="max-w-[160px] truncate px-4 py-3 text-[#475569]">
-                          {entry.locationName || "-"}
-                        </TableCell>
-                        <TableCell className="max-w-[160px] truncate px-4 py-3 text-[#475569]">
-                          {entry.creatorName || "-"}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-black">
+                        </td>
+                        <td className={`${tdCls} font-medium text-black`}>
+                          <div className="w-[180px] [overflow-wrap:anywhere]">
+                            {entry.customerName || "-"}
+                          </div>
+                        </td>
+                        <td className={tdCls}>
+                          <div className="w-[140px] [overflow-wrap:anywhere]">
+                            {entry.locationName || "-"}
+                          </div>
+                        </td>
+                        <td className={tdCls}>
+                          <div className="w-[120px] [overflow-wrap:anywhere]">
+                            {entry.creatorName || "-"}
+                          </div>
+                        </td>
+                        <td
+                          className={`${tdCls} whitespace-nowrap text-right font-semibold tabular-nums text-black`}
+                        >
                           AED {formatAmount(entry.finalTotalAmount)}
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     ))
                   )}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
           </section>
         </>
@@ -526,29 +443,13 @@ export default function DashboardPage() {
   );
 }
 
-/* ───────────────────────── Subcomponents ───────────────────────── */
+/* ───────────────────────── KPI card ───────────────────────── */
 
 const KPI_TONES = {
-  blue: {
-    wrap: "border-[#D4E0FF] bg-[#EDF2FF]",
-    value: "text-primary",
-    badge: "bg-white/80",
-  },
-  indigo: {
-    wrap: "border-[#C7D2FE] bg-[#EEF2FF]",
-    value: "text-[#4338CA]",
-    badge: "bg-white/80",
-  },
-  teal: {
-    wrap: "border-[#BDEEE0] bg-[#E6F7F2]",
-    value: "text-[#0D9488]",
-    badge: "bg-white/80",
-  },
-  amber: {
-    wrap: "border-[#FDE68A] bg-[#FEF3C7]/60",
-    value: "text-[#B45309]",
-    badge: "bg-white/80",
-  },
+  blue: { wrap: "border-[#D4E0FF] bg-[#EDF2FF]", value: "text-primary" },
+  indigo: { wrap: "border-[#C7D2FE] bg-[#EEF2FF]", value: "text-[#4338CA]" },
+  teal: { wrap: "border-[#BDEEE0] bg-[#E6F7F2]", value: "text-[#0D9488]" },
+  amber: { wrap: "border-[#FDE68A] bg-[#FEF3C7]/60", value: "text-[#B45309]" },
 };
 
 function KpiCard({
@@ -575,25 +476,62 @@ function KpiCard({
         <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-[#585858] sm:text-[11px]">
           {label}
         </span>
-        <span
-          className={`flex size-6 shrink-0 items-center justify-center rounded-lg sm:size-7 ${styles.badge}`}
-        >
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/80">
           {icon}
         </span>
       </div>
       {loading ? (
-        <Skeleton className="h-6 w-24 max-w-full sm:h-7 sm:w-28" />
+        <Skeleton className="h-7 w-28 max-w-full" />
       ) : (
         <p
-          className={`truncate text-[15px] font-bold leading-tight tabular-nums min-[400px]:text-[17px] sm:text-[20px] lg:text-[18px] min-[1100px]:text-[20px] xl:text-[24px] ${styles.value}`}
-          title={value}
+          className={`${wrapCls} text-[17px] font-bold leading-tight tabular-nums sm:text-[20px] xl:text-[22px] ${styles.value}`}
         >
           {value}
         </p>
       )}
-      <span className="truncate text-[10px] text-[#6B6B6B] sm:text-[11px]">
+      <span className={`${wrapCls} text-[10px] text-[#6B6B6B] sm:text-[11px]`}>
         {subLabel}
       </span>
+    </div>
+  );
+}
+
+/* ───────────────────────── Daily trend chart ───────────────────────── */
+
+const compactNumber = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** Round Y-axis ticks, shared by the pinned axis and the scrolling chart */
+const getTicks = (max: number) => {
+  const raw = Math.max(max, 1) / 4;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * pow >= raw) ?? 10) * pow;
+  return [0, 1, 2, 3, 4].map((i) => i * step);
+};
+
+const CHART_MARGIN = { top: 8, right: 4, bottom: 0, left: 0 };
+const X_AXIS_HEIGHT = 28;
+
+function TrendTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: { payload: DashboardDailyTrendItem }[];
+}) {
+  const item = payload?.[0]?.payload;
+  if (!active || !item) return null;
+  return (
+    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-[12px] shadow-md">
+      <p className="font-semibold text-black">{formatDateShort(item.date)}</p>
+      <p className="whitespace-nowrap font-semibold tabular-nums text-primary">
+        AED {formatAmount(item.finalTotalAmount)}
+      </p>
+      <p className="text-[#6B6B6B]">
+        {item.jobEntryCount} {item.jobEntryCount === 1 ? "job" : "jobs"}
+      </p>
     </div>
   );
 }
@@ -601,113 +539,105 @@ function KpiCard({
 function DailyTrendCard({
   items,
   loading,
-  selectedDate,
-  onSelectDate,
 }: {
   items: DashboardDailyTrendItem[];
   loading: boolean;
-  selectedDate: string | null;
-  onSelectDate: (date: string | null) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const maxAmount = Math.max(
-    ...items.map((it) => it.finalTotalAmount || 0),
-    1,
+  const ticks = getTicks(
+    Math.max(...items.map((it) => it.finalTotalAmount || 0), 0),
   );
-  const activeItem =
-    items.find((it) => it.date === selectedDate) ?? items[items.length - 1];
+  const domain: [number, number] = [0, ticks[ticks.length - 1]];
 
-  // On narrow screens, start scrolled to the latest day
+  // On narrow screens, start at the latest day
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, [items]);
+  }, [items, loading]);
 
   return (
-    <div className="flex h-full min-w-0 flex-col gap-3 rounded-[10px] border border-[#D5D5D5] bg-white p-3 sm:p-5">
-      <div className="flex min-w-0 flex-col gap-2 min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between">
+    <div className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-[#D5D5D5] bg-white p-3 sm:p-5">
+      <div>
         <div className="flex items-center gap-2">
           <TrendingUp className="size-4 shrink-0 text-primary" />
           <h2 className="text-[14px] font-semibold text-black sm:text-[15px]">
             Daily Trend
           </h2>
         </div>
-        {activeItem && !loading && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg bg-[#F6F8FA] px-2.5 py-1 text-[11px] text-[#475569] min-[480px]:justify-end min-[480px]:text-right">
-            <span className="font-semibold text-black">
-              {formatDateShort(activeItem.date)}
-            </span>
-            <span>
-              {activeItem.jobEntryCount}{" "}
-              {activeItem.jobEntryCount === 1 ? "job" : "jobs"}
-            </span>
-            <span className="font-semibold text-primary">
-              AED {formatAmount(activeItem.finalTotalAmount)}
-            </span>
-          </div>
-        )}
+        <p className="mt-1 text-[12px] text-[#848484]">
+          Final total per day. Tap or hover a bar for details.
+        </p>
       </div>
 
       {loading ? (
-        <Skeleton className="h-[180px] w-full rounded-lg sm:h-[200px]" />
+        <Skeleton className="h-[260px] w-full rounded-lg sm:h-[300px]" />
       ) : items.length === 0 ? (
-        <div className="flex h-[180px] items-center justify-center rounded-lg bg-[#F8FAFC] px-4 text-center text-[13px] text-[#848484] sm:h-[200px]">
+        <div className="flex h-[260px] items-center justify-center rounded-lg bg-[#F8FAFC] px-4 text-center text-[13px] text-[#848484] sm:h-[300px]">
           No trend data for the selected date range.
         </div>
       ) : (
-        <div
-          ref={scrollRef}
-          className="mt-auto -mx-3 overflow-x-auto px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:mx-0 sm:px-0"
-        >
-          <div className="flex h-[180px] min-w-full items-end gap-1.5 border-b border-[#E5E7EB] px-1 pb-2 sm:h-[196px] sm:gap-2">
-            {items.map((item) => {
-              const pct = Math.max(
-                Math.round((item.finalTotalAmount / maxAmount) * 100),
-                6,
-              );
-              const isSelected = activeItem?.date === item.date;
+        <div className="flex h-[260px] min-w-0 sm:h-[300px]">
+          {/* Pinned Y axis, stays visible while bars scroll */}
+          <div className="h-full w-[46px] shrink-0 text-[11px]" aria-hidden>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={items} margin={{ ...CHART_MARGIN, right: 0 }}>
+                <XAxis
+                  dataKey="date"
+                  height={X_AXIS_HEIGHT}
+                  tick={false}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  width={46}
+                  ticks={ticks}
+                  domain={domain}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v: number) => compactNumber.format(v)}
+                />
+                <Bar dataKey="finalTotalAmount" fill="transparent" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
 
-              return (
-                <button
-                  key={item.date}
-                  type="button"
-                  onMouseEnter={() => onSelectDate(item.date)}
-                  onClick={() => onSelectDate(item.date)}
-                  aria-label={`${formatDateShort(item.date)}: AED ${formatAmount(item.finalTotalAmount)}, ${item.jobEntryCount} jobs`}
-                  title={`${formatDateShort(item.date)}: AED ${formatAmount(item.finalTotalAmount)} (${item.jobEntryCount} jobs)`}
-                  className="group flex h-full w-[34px] shrink-0 flex-col items-center justify-end gap-1.5 focus:outline-none sm:w-auto sm:min-w-[36px] sm:flex-1"
-                >
-                  <span
-                    className={`text-[10px] font-medium tabular-nums text-[#6B6B6B] transition-opacity ${
-                      isSelected
-                        ? "opacity-100"
-                        : "opacity-0 group-hover:opacity-100"
-                    }`}
-                  >
-                    {item.jobEntryCount}
-                  </span>
-                  <div className="flex h-[120px] w-full max-w-[44px] items-end justify-center sm:h-[135px]">
-                    <div
-                      style={{ height: `${pct}%` }}
-                      className={`w-full rounded-t-[6px] transition-all ${
-                        isSelected
-                          ? "bg-primary shadow-sm"
-                          : "bg-primary/45 group-hover:bg-primary/80"
-                      }`}
-                    />
-                  </div>
-                  <span
-                    className={`whitespace-nowrap text-[9px] sm:text-[10px] ${
-                      isSelected
-                        ? "font-semibold text-primary"
-                        : "text-[#6B6B6B]"
-                    }`}
-                  >
-                    {formatAxisDate(item.date)}
-                  </span>
-                </button>
-              );
-            })}
+          <div
+            ref={scrollRef}
+            className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden text-[11px] [-webkit-overflow-scrolling:touch]"
+          >
+            <div className="h-full" style={{ minWidth: items.length * 40 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={items} margin={CHART_MARGIN}>
+                  <CartesianGrid
+                    vertical={false}
+                    strokeDasharray="3 3"
+                    stroke="#eceef2"
+                  />
+                  <XAxis
+                    dataKey="date"
+                    height={X_AXIS_HEIGHT}
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={8}
+                    minTickGap={4}
+                    tickFormatter={formatAxisDate}
+                  />
+                  <YAxis hide ticks={ticks} domain={domain} />
+                  <Tooltip
+                    content={<TrendTooltip />}
+                    cursor={{ fill: "#F1F5F9" }}
+                  />
+                  {/* text-primary + currentColor follows your theme colour */}
+                  <Bar
+                    dataKey="finalTotalAmount"
+                    className="text-primary"
+                    fill="currentColor"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={36}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       )}
@@ -715,68 +645,7 @@ function DailyTrendCard({
   );
 }
 
-function AmountRangesCard({
-  ranges,
-  loading,
-}: {
-  ranges: DashboardAmountRange[];
-  loading: boolean;
-}) {
-  const maxCount = Math.max(...ranges.map((r) => r.jobEntryCount || 0), 1);
-
-  return (
-    <div className="flex h-full min-w-0 flex-col gap-3 rounded-[10px] border border-[#D5D5D5] bg-white p-3 sm:p-5">
-      <div className="flex items-center gap-2">
-        <BarChart3 className="size-4 shrink-0 text-[#0D9488]" />
-        <h2 className="text-[14px] font-semibold text-black sm:text-[15px]">
-          Amount Distribution
-        </h2>
-      </div>
-
-      {loading ? (
-        <div className="flex flex-col gap-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-7 w-full" />
-          ))}
-        </div>
-      ) : ranges.length === 0 ? (
-        <div className="flex h-[140px] items-center justify-center rounded-lg bg-[#F8FAFC] px-4 text-center text-[13px] text-[#848484] sm:h-[180px]">
-          No amount range data.
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          {ranges.map((r) => {
-            const pct =
-              r.jobEntryCount > 0
-                ? Math.max(Math.round((r.jobEntryCount / maxCount) * 100), 6)
-                : 0;
-
-            return (
-              <div key={r.range} className="flex min-w-0 flex-col gap-1">
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px]">
-                  <span className="min-w-0 break-words font-medium text-[#334155]">
-                    {r.range}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-[#6B6B6B]">
-                    <strong className="text-black">{r.jobEntryCount}</strong>{" "}
-                    {r.jobEntryCount === 1 ? "job" : "jobs"} · AED{" "}
-                    {formatAmount(r.totalAmount)}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFEFEF]">
-                  <div
-                    style={{ width: `${pct}%` }}
-                    className="h-full rounded-full bg-[#0D9488] transition-all"
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
+/* ───────────────────────── Breakdown card ───────────────────────── */
 
 function BreakdownCard({
   title,
@@ -801,6 +670,7 @@ function BreakdownCard({
   accentClass?: string;
   className?: string;
 }) {
+  const sorted = [...items].sort((a, b) => (b.amount || 0) - (a.amount || 0));
   const maxAmount = Math.max(...items.map((it) => it.amount || 0), 1);
 
   return (
@@ -826,38 +696,45 @@ function BreakdownCard({
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="flex min-h-[100px] items-center justify-center rounded-lg bg-[#F8FAFC] px-4 text-center text-[12px] text-[#848484] sm:min-h-[120px]">
+        <div className="flex min-h-[100px] items-center justify-center rounded-lg bg-[#F8FAFC] px-4 text-center text-[12px] text-[#848484]">
           {emptyText}
         </div>
       ) : (
-        <ul className="flex max-h-[320px] flex-col gap-3 overflow-y-auto pr-1 sm:max-h-[360px]">
-          {items.map((it) => {
+        <ul
+          tabIndex={0}
+          aria-label={title}
+          className="flex max-h-[320px] flex-col gap-3 overflow-y-auto pr-2 [-webkit-overflow-scrolling:touch] sm:max-h-[380px]"
+        >
+          {sorted.map((it) => {
             const pct =
               it.amount > 0
-                ? Math.max(Math.round((it.amount / maxAmount) * 100), 6)
+                ? Math.max(Math.round((it.amount / maxAmount) * 100), 4)
                 : 0;
 
             return (
-              <li key={it.id} className="flex min-w-0 flex-col gap-1">
-                <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-black">
-                      {it.title}
+              <li key={it.id} className="flex min-w-0 flex-col gap-1.5">
+                {/* Full name on its own line, so it never gets cut off */}
+                <div>
+                  <p
+                    className={`${wrapCls} text-[13px] font-medium text-black`}
+                  >
+                    {it.title}
+                  </p>
+                  {it.subtitle && (
+                    <p className={`${wrapCls} text-[11px] text-[#848484]`}>
+                      {it.subtitle}
                     </p>
-                    {it.subtitle && (
-                      <p className="truncate text-[11px] text-[#848484]">
-                        {it.subtitle}
-                      </p>
-                    )}
-                  </div>
-                  <div className="max-w-[55%] shrink-0 text-right">
-                    <p className="truncate text-[12px] font-semibold tabular-nums text-black sm:text-[13px]">
-                      AED {formatAmount(it.amount)}
-                    </p>
-                    <p className="text-[11px] text-[#848484]">
-                      {it.count} {it.count === 1 ? "job" : "jobs"}
-                    </p>
-                  </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <span className="text-[11px] text-[#848484]">
+                    {it.count} {it.count === 1 ? "job" : "jobs"}
+                  </span>
+                  <span
+                    className={`${wrapCls} ml-auto text-right text-[13px] font-semibold tabular-nums text-black`}
+                  >
+                    AED {formatAmount(it.amount)}
+                  </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEFEF]">
                   <div
@@ -874,20 +751,18 @@ function BreakdownCard({
   );
 }
 
+/* ───────────────────────── Page skeleton ───────────────────────── */
+
 function DashboardSkeleton() {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <Skeleton className="h-[120px] w-full rounded-[10px] min-[400px]:h-[100px] lg:h-[84px]" />
-      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-4">
-        <Skeleton className="h-[96px] w-full rounded-[10px] sm:h-[104px]" />
-        <Skeleton className="h-[96px] w-full rounded-[10px] sm:h-[104px]" />
-        <Skeleton className="h-[96px] w-full rounded-[10px] sm:h-[104px]" />
-        <Skeleton className="h-[96px] w-full rounded-[10px] sm:h-[104px]" />
+      <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-[104px] w-full rounded-[10px]" />
+        ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <Skeleton className="h-[260px] w-full rounded-[10px] xl:col-span-7" />
-        <Skeleton className="h-[260px] w-full rounded-[10px] xl:col-span-5" />
-      </div>
+      <Skeleton className="h-[330px] w-full rounded-[10px]" />
     </div>
   );
 }
