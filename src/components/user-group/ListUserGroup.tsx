@@ -13,7 +13,7 @@ import SearchBar from "../common/Searchbar";
 import ErrorHandling from "../Error/ErrorHandling";
 import UserGroupTable, { USER_GROUP_ROUTE } from "./UserGroupTable";
 import UserGroupTableSkeleton from "./UserGroupSkeletonLoading";
-import customerIcon from "../../../public/logo/logo.png"
+import customerIcon from "../../../public/icons/user group.png"
 
 const ListUserGroups = () => {
   const router = useRouter();
