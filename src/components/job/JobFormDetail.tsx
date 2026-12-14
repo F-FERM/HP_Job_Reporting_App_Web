@@ -71,8 +71,8 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex max-w-full items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 py-[3px] text-[11px] leading-none text-[#585858]">
-      <span className="truncate">{children}</span>
+    <span className="inline-flex max-w-full items-center rounded-[12px] border border-[#ACACAC] bg-[#BFBFBF40] px-2 py-[3px] text-[11px] leading-[1.3] text-[#585858]">
+      <span className="min-w-0 break-words">{children}</span>
     </span>
   );
 }
@@ -86,7 +86,7 @@ function HardCopyPanel({ urls }: { urls: string[] }) {
 
   if (urls.length === 0) {
     return (
-      <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-[10px] border border-[#A8A8A8] bg-white text-[#848484]">
+      <div className="flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-[10px] border border-[#A8A8A8] bg-white text-[#848484] sm:min-h-[200px]">
         <ImageOff className="size-6" />
         <p className="text-[12px]">No hard copy uploaded</p>
       </div>
@@ -94,7 +94,7 @@ function HardCopyPanel({ urls }: { urls: string[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-[10px] border border-[#A8A8A8] bg-white p-3 sm:p-4">
+    <div className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-[#A8A8A8] bg-white p-3 sm:p-4">
       <a
         href={current}
         target="_blank"
@@ -111,7 +111,7 @@ function HardCopyPanel({ urls }: { urls: string[] }) {
           <img
             src={current}
             alt={`Hard copy ${active + 1}`}
-            className="size-full object-contain"
+            className="absolute inset-0 size-full object-contain"
             onError={() => markFailed(current)}
           />
         )}
@@ -156,7 +156,7 @@ function HardCopyPanel({ urls }: { urls: string[] }) {
           href={current}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#585858] underline-offset-2 hover:underline"
+          className="inline-flex shrink-0 items-center gap-1 py-1 text-[11px] font-medium text-[#585858] underline-offset-2 hover:underline"
         >
           <ExternalLink className="size-[13px]" />
           Open
@@ -182,18 +182,18 @@ function ItemsSection({ job }: { job: JobForm }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Phones / small tablets: one card per item */}
-      <ul className="flex flex-col gap-2 md:hidden">
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Phones: one card per row. Tablets: two per row */}
+      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:hidden">
         {rows.map(({ it, fig }, i) => (
           <li
             key={`${it.jobCode}-${i}`}
-            className="rounded-[10px] border border-[#A8A8A8] bg-white p-3"
+            className="min-w-0 rounded-[10px] border border-[#A8A8A8] bg-white p-3"
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-[6px]">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-[6px]">
                 <span className="text-[10px] text-[#848484]">Item {i + 1}</span>
-                <span className="break-words text-[13px] font-semibold text-black">
+                <span className="max-w-full break-words text-[13px] font-semibold text-black">
                   {it.jobCode || "-"}
                 </span>
                 {itemName(it) && <Chip>{itemName(it)}</Chip>}
@@ -213,7 +213,9 @@ function ItemsSection({ job }: { job: JobForm }) {
               </div>
               <div className="min-w-0">
                 <dt className="text-[10px] uppercase text-[#848484]">Amount</dt>
-                <dd className="text-black">{formatAmount(fig.amount)}</dd>
+                <dd className="break-words text-black">
+                  {formatAmount(fig.amount)}
+                </dd>
               </div>
               <div className="col-span-2 min-w-0">
                 <dt className="text-[10px] uppercase text-[#848484]">VAT</dt>
@@ -233,9 +235,9 @@ function ItemsSection({ job }: { job: JobForm }) {
         ))}
       </ul>
 
-      {/* Tablet / desktop: table */}
-      <div className="hidden overflow-x-auto rounded-[10px] border border-[#A8A8A8] bg-white md:block">
-        <table className="w-full min-w-[760px] border-collapse text-left text-[12px] lg:text-[13px]">
+      {/* Desktop: table */}
+      <div className="hidden overflow-x-auto rounded-[10px] border border-[#A8A8A8] bg-white lg:block">
+        <table className="w-full min-w-[760px] border-collapse text-left text-[12px] xl:text-[13px]">
           <thead className="bg-[#F5F5F5] text-[10px] uppercase tracking-wide text-[#848484]">
             <tr>
               <th className="px-3 py-2 font-semibold">#</th>
@@ -313,8 +315,9 @@ function DetailSkeleton() {
       aria-busy="true"
     >
       <div className="h-[52px] animate-pulse bg-[#D9D9D9] sm:h-[60px]" />
-      <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
-        <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-6 p-3 sm:p-6 lg:grid-cols-2 lg:gap-8">
+        {/* Details */}
+        <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
@@ -322,15 +325,17 @@ function DetailSkeleton() {
             />
           ))}
         </div>
-        <div className="aspect-[4/3] w-full animate-pulse rounded-[10px] bg-[#D9D9D9]" />
-      </div>
-      <div className="flex flex-col gap-2 px-4 pb-6 sm:px-6">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-12 w-full animate-pulse rounded bg-[#D9D9D9]"
-          />
-        ))}
+        {/* Items */}
+        <div className="flex flex-col gap-2 lg:col-span-2 lg:row-start-2">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-12 w-full animate-pulse rounded bg-[#D9D9D9]"
+            />
+          ))}
+        </div>
+        {/* Image: last on mobile, top right on desktop */}
+        <div className="aspect-[4/3] w-full animate-pulse rounded-[10px] bg-[#D9D9D9] lg:col-start-2 lg:row-start-1" />
       </div>
     </div>
   );
@@ -371,7 +376,7 @@ export default function JobFormDetail() {
     codes.length > 1 ? `${codes[0]} +${codes.length - 1}` : codes[0] ?? "";
 
   return (
-    <div className="flex flex-col gap-3 font-poppins lg:px-2">
+    <div className="flex w-full min-w-0 flex-col gap-3 font-poppins lg:px-2">
       <div>
         <Button
           type="button"
@@ -393,10 +398,10 @@ export default function JobFormDetail() {
           </div>
         )
       ) : (
-        <article className="overflow-hidden rounded-[10px] border border-[#A8A8A8] bg-[#EFEFEF]">
+        <article className="min-w-0 overflow-hidden rounded-[10px] border border-[#A8A8A8] bg-[#EFEFEF]">
           {/* Header bar */}
-          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-primary px-4 py-3 sm:px-6 sm:py-4">
-            <h1 className="min-w-0 truncate text-[13px] font-semibold uppercase tracking-wide text-white sm:text-[16px]">
+          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-primary px-3 py-3 sm:px-6 sm:py-4">
+            <h1 className="min-w-0 break-words text-[13px] font-semibold uppercase tracking-wide text-white sm:text-[16px]">
               Job Record
               {headerCode && (
                 <>
@@ -413,51 +418,53 @@ export default function JobFormDetail() {
             </span>
           </header>
 
-          {/* Body */}
-          <div className="flex flex-col gap-6 p-4 sm:p-6 lg:gap-8">
-            <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-              {/* Left: form details */}
-              <section className="flex min-w-0 flex-col gap-2">
-                <SectionTitle>Form Details</SectionTitle>
-                <dl className="flex flex-col">
-                  <Row label="Date">{formatDate(job.date)}</Row>
-                  <Row label="Location">{locationName}</Row>
-                  <Row label="Customer Name">
-                    {customerName && (
-                      <span className="flex flex-col">
-                        <span>{customerName}</span>
-                        {job.customerId?.phone && (
-                          <span className="text-[11px] text-[#848484]">
-                            {job.customerId.phone}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </Row>
-                  <Row label="Book Serial No.">{job.bookSerialNo}</Row>
-                  <Row label="Items">{String(job.items?.length ?? 0)}</Row>
-                  {job.createdBy?.name && (
-                    <Row label="Created By">{job.createdBy.name}</Row>
+          {/*
+            Body
+            Mobile / tablet (DOM order): details, items, hard copy
+            Desktop (lg+): details | hard copy, then items full width
+          */}
+          <div className="grid grid-cols-1 gap-6 p-3 sm:p-6 lg:grid-cols-2 lg:gap-8">
+            {/* Form details */}
+            <section className="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-start-1">
+              <SectionTitle>Form Details</SectionTitle>
+              <dl className="flex flex-col">
+                <Row label="Date">{formatDate(job.date)}</Row>
+                <Row label="Location">{locationName}</Row>
+                <Row label="Customer Name">
+                  {customerName && (
+                    <span className="flex flex-col">
+                      <span>{customerName}</span>
+                      {job.customerId?.phone && (
+                        <span className="text-[11px] text-[#848484]">
+                          {job.customerId.phone}
+                        </span>
+                      )}
+                    </span>
                   )}
-                </dl>
-              </section>
-
-              {/* Right: hard copy */}
-              <section className="flex min-w-0 flex-col gap-3">
-                <SectionTitle>Uploaded Hard Copy</SectionTitle>
-                <HardCopyPanel urls={job.hardCopyImageUrls ?? []} />
-              </section>
-            </div>
+                </Row>
+                <Row label="Book Serial No.">{job.bookSerialNo}</Row>
+                <Row label="Items">{String(job.items?.length ?? 0)}</Row>
+                {job.createdBy?.name && (
+                  <Row label="Created By">{job.createdBy.name}</Row>
+                )}
+              </dl>
+            </section>
 
             {/* Items */}
-            <section className="flex min-w-0 flex-col gap-3">
+            <section className="flex min-w-0 flex-col gap-3 lg:col-span-2 lg:row-start-2">
               <SectionTitle>Job Items</SectionTitle>
               <ItemsSection job={job} />
+            </section>
+
+            {/* Hard copy */}
+            <section className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-start-1">
+              <SectionTitle>Uploaded Hard Copy</SectionTitle>
+              <HardCopyPanel urls={job.hardCopyImageUrls ?? []} />
             </section>
           </div>
 
           {/* Footer */}
-          <footer className="border-t border-[#BDBDBD] px-4 py-3 text-[11px] text-[#848484] sm:px-6">
+          <footer className="border-t border-[#BDBDBD] px-3 py-3 text-[11px] text-[#848484] sm:px-6">
             Submitted: {formatDateTime(job.submittedAt || job.createdAt)}
             <span className="mx-2 hidden sm:inline">|</span>
             <span className="block sm:inline">Locked after 24 hours</span>
