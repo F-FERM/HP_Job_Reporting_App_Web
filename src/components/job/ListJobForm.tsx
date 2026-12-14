@@ -1,6 +1,7 @@
 "use client";
 
 import { ListJobFormApi } from "@/src/api/job-form/api/getAll";
+import { ListUserApi } from "@/src/api/users/api/getAll";
 import { useDeleteJobForm } from "@/src/api/job-form/hooks/delete.hook";
 import { Button } from "@/src/components/ui/button";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
@@ -15,16 +16,17 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { ReactNode, startTransition, useEffect, useState } from "react";
+import { ReactNode, startTransition, useEffect, useMemo, useState } from "react";
 import jobFormIcon from "../../../public/icons/JOB Managment.png";
 
-import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import { MODULES, useAuthSession, usePermissions } from "@/src/hooks/usePermissions";
 import { ConfirmationDialog } from "../common/ConfirmationDialogue";
 import NoPermission from "../common/NoPermission";
 import PageHeader from "../common/PageHeader";
 import { PaginationComponent } from "../common/PaginationComponent";
 import SearchBar from "../common/Searchbar";
 import ErrorHandling from "../Error/ErrorHandling";
+import { FilterSelect } from "../form/FilterSelect";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AddJobFormDialog } from "./AddJobFormDialogue";
 import JobFormCardSkeleton from "./JobFormSkeletonLoading";
@@ -41,6 +43,22 @@ export { formatAmount };
 
 const MAX_VISIBLE_ITEMS = 3;
 const EDIT_LOCK_MS = 24 * 60 * 60 * 1000;
+const USER_OPTIONS_LIMIT = 100;
+const SUPER_ADMIN_ROLES = new Set([
+  "admin",
+  "super_admin",
+  "superadmin",
+  "super admin",
+]);
+
+function useDebounce<T>(value: T, delay = 400): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return debounced;
+}
 
 const isJobEditLocked = (job: JobForm, nowMs: number | null) => {
   if (nowMs === null) return false;
@@ -71,9 +89,25 @@ function DetailItem({ label, value }: { label: string; value?: ReactNode }) {
 }
 
 function ListJobForms() {
-  const { canCreate, canRead, canUpdate, canDelete, isLoaded, hasAccess } =
+  const { canCreate, canRead, canUpdate, canDelete, isLoaded, isAdmin, hasAccess } =
     usePermissions(MODULES.JOB_ENTRY_FORM);
+  const session = useAuthSession();
+  const isSuperAdmin =
+    isAdmin ||
+    session.roles.some(
+      (role) =>
+        typeof role === "string" &&
+        SUPER_ADMIN_ROLES.has(role.trim().toLowerCase()),
+    );
+
   const [query, setQuery] = useState("");
+  const [userId, setUserId] = useState("");
+  const [selectedUserOption, setSelectedUserOption] = useState<{
+    label: string;
+    value: string;
+  } | null>(null);
+  const [userSearch, setUserSearch] = useState("");
+  const debUserSearch = useDebounce(userSearch.trim());
   const router = useRouter();
 
   // pagination
@@ -96,14 +130,40 @@ function ListJobForms() {
     return () => window.clearInterval(id);
   }, []);
 
+  const effectiveUserId = isSuperAdmin && userId ? userId : undefined;
+
+  const { data: usersRes } = useQuery({
+    queryKey: ["jobFormUserOptions", debUserSearch],
+    queryFn: () =>
+      ListUserApi({ page: 1, limit: USER_OPTIONS_LIMIT, search: debUserSearch }),
+    enabled: isLoaded && canRead && isSuperAdmin,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
+  const userOptions = useMemo(() => {
+    const options = (usersRes?.data ?? []).map((u) => ({
+      label: u.name || u.username,
+      value: u._id,
+    }));
+    if (
+      selectedUserOption &&
+      !options.some((opt) => opt.value === selectedUserOption.value)
+    ) {
+      return [selectedUserOption, ...options];
+    }
+    return options;
+  }, [usersRes, selectedUserOption]);
+
   // ── Read ──
   const { data, isLoading, isPlaceholderData, isError, error } = useQuery({
-    queryKey: ["jobformList", currentPage, pageSize, query],
+    queryKey: ["jobformList", currentPage, pageSize, query, effectiveUserId],
     queryFn: () =>
       ListJobFormApi({
         page: currentPage,
         limit: pageSize,
         search: query,
+        userId: effectiveUserId,
       }),
     placeholderData: keepPreviousData,
     enabled: isLoaded && canRead,
@@ -180,8 +240,8 @@ function ListJobForms() {
         </div>
       ) : (
         <>
-          {/* Search */}
-          <section className="rounded-[10px] bg-[#EFEFEF] px-4 py-3 sm:px-5">
+          {/* Search & Super Admin User Filter */}
+          <section className="flex flex-col gap-3 rounded-[10px] bg-[#EFEFEF] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <SearchBar
               icon={Search}
               placeholder="Search by job code, customer or LPO number..."
@@ -192,6 +252,28 @@ function ListJobForms() {
               }}
               className="w-full max-w-none sm:w-[321px]"
             />
+
+            {isSuperAdmin && (
+              <div className="w-full sm:w-[240px]">
+                <FilterSelect
+                  id="job-list-user-filter"
+                  compact
+                  placeholder="All users"
+                  options={userOptions}
+                  value={userId}
+                  onChange={(val) => {
+                    setUserId(val);
+                    setSelectedUserOption(
+                      val
+                        ? (userOptions.find((opt) => opt.value === val) ?? null)
+                        : null,
+                    );
+                    setCurrentPage(1);
+                  }}
+                  setSearch={setUserSearch}
+                />
+              </div>
+            )}
           </section>
 
           {/* Cards */}
@@ -202,9 +284,13 @@ function ListJobForms() {
           ) : jobs.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-[10px] bg-[#EFEFEF] px-4 py-12 text-center font-poppins">
               <p className="text-[12px] text-[#848484]">
-                {query ? `No jobs match “${query}”` : "No jobs yet"}
+                {query
+                  ? `No jobs match “${query}”`
+                  : effectiveUserId
+                    ? "No jobs found for the selected user"
+                    : "No jobs yet"}
               </p>
-              {!query && canCreate && (
+              {!query && !effectiveUserId && canCreate && (
                 <Button
                   type="button"
                   variant="create"
