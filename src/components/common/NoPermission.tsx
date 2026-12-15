@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuthSession } from "@/src/hooks/usePermissions";
 import { ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "../ui/button";
@@ -16,6 +17,12 @@ export default function NoPermission({
   showBack = true,
 }: NoPermissionProps) {
   const router = useRouter();
+  const session = useAuthSession();
+
+  // Do not show Access Denied while logged out or redirecting to login
+  if (!session.isLoaded || !session.isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-4 font-poppins">
