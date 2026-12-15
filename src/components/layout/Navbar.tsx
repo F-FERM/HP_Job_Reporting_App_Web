@@ -2,7 +2,7 @@
 
 import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import { IconSettings } from "@tabler/icons-react";
-import { LogOut, User } from "lucide-react";
+import { LogOut, Menu, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +39,8 @@ interface NavbarProps {
   userRole?: string;
   onLogout?: () => void;
   onOpenProfile?: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 export default function Navbar({
@@ -47,6 +49,8 @@ export default function Navbar({
   userRole = "Owner",
   onLogout,
   onOpenProfile,
+  sidebarOpen = false,
+  onToggleSidebar,
 }: NavbarProps) {
   const router = useRouter();
   const session = useAuthSession();
@@ -96,8 +100,21 @@ export default function Navbar({
 
   return (
     <header className="sticky top-0 z-20 flex min-h-[71px] w-full items-center gap-2 rounded-b-[10px] bg-white px-3 py-[10px] pt-[max(10px,env(safe-area-inset-top))] sm:gap-4 sm:px-[25px] print:hidden">
-      {/* Logo on small tablets (hidden on phones to give title space, and on md+ where sidebar shows) */}
-      <div className="hidden shrink-0 sm:block md:hidden">
+      {/* Tablet sidebar toggle (shown md to lg where sidebar is collapsible) */}
+      {onToggleSidebar && (
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+          aria-expanded={sidebarOpen}
+          className="hidden h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-primary hover:text-white md:flex lg:hidden"
+        >
+          <Menu size={22} />
+        </button>
+      )}
+
+      {/* Logo on tablets (hidden on phones to give title space, and on lg+ where sidebar stays open) */}
+      <div className="hidden shrink-0 sm:block lg:hidden">
         <Logo height={28} />
       </div>
 
