@@ -30,11 +30,19 @@ export interface NavSection {
 }
 
 
+export const DASHBOARD_ITEM: NavItem = {
+  title: "Dashboard",
+  heading: "Dashboard",
+  url: "/job-reporting/dashboard",
+  icon: LayoutDashboard,
+  module: MODULES.REPORT,
+};
+
 export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Modules",
     items: [
-      { title: "Dashboard", heading: "Dashboard", url: "/job-reporting/dashboard", icon: LayoutDashboard, module: MODULES.REPORT },
+      DASHBOARD_ITEM,
       { title: "Customer", heading: "Customer", url: "/job-reporting/customer", icon: Users, module: MODULES.CUSTOMER },
       { title: "Job Names", heading: "Job Names", url: "/job-reporting/job-name", icon: BriefcaseBusiness, module: MODULES.JOB_NAME },
       { title: "Location", heading: "Location", url: "/job-reporting/location", icon: LocateFixedIcon, module: MODULES.LOCATION },

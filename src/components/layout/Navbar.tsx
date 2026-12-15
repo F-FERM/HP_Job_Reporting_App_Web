@@ -3,11 +3,35 @@
 import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import { IconSettings } from "@tabler/icons-react";
 import { LogOut, User } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
 import Logo from "./Logo";
-import { SETTINGS_ITEMS } from "./NavConfig";
+import { DASHBOARD_ITEM, isActive, SETTINGS_ITEMS } from "./NavConfig";
+
+function MobileDashboardLink({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname() ?? "";
+  const active = isActive(pathname, DASHBOARD_ITEM.url);
+  const Icon = DASHBOARD_ITEM.icon;
+
+  return (
+    <Link
+      href={DASHBOARD_ITEM.url}
+      onClick={onNavigate}
+      aria-label={DASHBOARD_ITEM.title}
+      aria-current={active ? "page" : undefined}
+      title={DASHBOARD_ITEM.title}
+      className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors duration-200 md:hidden ${
+        active
+          ? "bg-primary text-white"
+          : "text-gray-600 hover:bg-primary hover:text-white"
+      }`}
+    >
+      <Icon size={22} strokeWidth={1.8} />
+    </Link>
+  );
+}
 
 interface NavbarProps {
   title: ReactNode;
@@ -36,6 +60,11 @@ export default function Navbar({
     return SETTINGS_ITEMS.filter((item) =>
       hasModuleAccess(session, item.module),
     );
+  }, [session]);
+
+  const canViewDashboard = useMemo(() => {
+    if (!session.isLoaded) return false;
+    return hasModuleAccess(session, DASHBOARD_ITEM.module);
   }, [session]);
 
   // Close dropdowns on outside click / touch / Escape
@@ -76,9 +105,21 @@ export default function Navbar({
         {title}
       </h1>
 
-      {/* Right: Install App, Settings, and Profile */}
+      {/* Right: Install App, Dashboard (mobile), Settings, and Profile */}
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-5 md:gap-8">
         <InstallAppButton variant="navbar" />
+
+        {/* Dashboard shortcut (mobile only, near Settings) */}
+        {canViewDashboard && (
+          <Suspense fallback={null}>
+            <MobileDashboardLink
+              onNavigate={() => {
+                setSettingsOpen(false);
+                setProfileOpen(false);
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* Settings */}
         {visibleSettingsItems.length > 0 && (
