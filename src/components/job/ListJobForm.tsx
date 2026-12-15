@@ -47,6 +47,7 @@ const USER_OPTIONS_LIMIT = 100;
 const SUPER_ADMIN_ROLES = new Set([
   "admin",
   "super_admin",
+  "super-admin",
   "superadmin",
   "super admin",
 ]);
@@ -99,6 +100,8 @@ function ListJobForms() {
         typeof role === "string" &&
         SUPER_ADMIN_ROLES.has(role.trim().toLowerCase()),
     );
+  const canEditJob = canUpdate || isSuperAdmin;
+  const canDeleteJob = canDelete || isSuperAdmin;
 
   const [query, setQuery] = useState("");
   const [userId, setUserId] = useState("");
@@ -319,7 +322,7 @@ function ListJobForms() {
                   new Set(items.map((it) => it.lpoNumber).filter(Boolean)),
                 ).join(", ");
                 const imageUrl = j.hardCopyImageUrls?.[0];
-                const editLocked = isJobEditLocked(j, nowMs);
+                const editLocked = !isSuperAdmin && isJobEditLocked(j, nowMs);
                 const label = jobLabelOf(j);
 
                 return (
@@ -374,7 +377,7 @@ function ListJobForms() {
                         {/* System generated jobs can't be edited/deleted */}
                         {!j.isSystemGenerated && (
                           <>
-                            {canUpdate && (
+                            {canEditJob && (
                               <Tooltip>
                                 <TooltipTrigger
                                   render={
@@ -409,7 +412,7 @@ function ListJobForms() {
                               </Tooltip>
                             )}
 
-                            {canDelete && (
+                            {canDeleteJob && (
                               <Tooltip>
                                 <TooltipTrigger
                                   render={
@@ -527,7 +530,7 @@ function ListJobForms() {
 
       {/* Update */}
       <AddJobFormDialog
-        open={!!jobToEdit && canUpdate}
+        open={!!jobToEdit && canEditJob}
         onOpenChange={(open) => !open && setJobToEdit(null)}
         isEdit
         jobFormId={jobToEdit?._id}
@@ -536,7 +539,7 @@ function ListJobForms() {
 
       {/* Delete */}
       <ConfirmationDialog
-        open={!!jobToDelete && canDelete}
+        open={!!jobToDelete && canDeleteJob}
         onOpenChange={handleConfirmDialogClose}
         onConfirm={handleConfirmDelete}
         message={`Are you sure you want to delete job "${

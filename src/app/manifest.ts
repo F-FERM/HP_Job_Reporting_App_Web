@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "HP Job Reporting",
-    short_name: "HP Reporting",
+    name: "HP Suite",
+    short_name: "HP Suite",
     description:
       "Job Reporting software for managing customers, job forms, locations, and reports.",
     start_url: "/",

@@ -20,13 +20,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "HP Job Reporting",
+  title: "HP Suite",
   description: "Job Reporting software",
-  applicationName: "HP Job Reporting",
+  applicationName: "HP Suite",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "HP Reporting",
+    title: "HP Suite",
   },
   formatDetection: {
     telephone: false,

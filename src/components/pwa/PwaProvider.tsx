@@ -65,7 +65,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     if (!isUpdateAvailable || updateToastShownRef.current) return;
     updateToastShownRef.current = true;
 
-    toast.info("A new version of HP Job Reporting is available.", {
+    toast.info("A new version of HP Suite is available.", {
       id: "pwa-sw-update",
       duration: Infinity,
       action: {
