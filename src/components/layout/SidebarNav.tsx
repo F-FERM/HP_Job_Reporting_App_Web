@@ -1,9 +1,9 @@
 "use client";
 
-import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
+import { useAuthSession } from "@/src/hooks/usePermissions";
 import Link from "next/link";
 import { useMemo } from "react";
-import { isActive, NAV_SECTIONS, NavItem } from "./NavConfig";
+import { hasNavItemAccess, isActive, NAV_SECTIONS, NavItem } from "./NavConfig";
 
 function SidebarLink({
   item,
@@ -55,9 +55,7 @@ export default function SidebarNav({
     if (!session.isLoaded) return [];
     return NAV_SECTIONS.map((section) => ({
       ...section,
-      items: section.items.filter((item) =>
-        hasModuleAccess(session, item.module),
-      ),
+      items: section.items.filter((item) => hasNavItemAccess(session, item)),
     })).filter((section) => section.items.length > 0);
   }, [session]);
 

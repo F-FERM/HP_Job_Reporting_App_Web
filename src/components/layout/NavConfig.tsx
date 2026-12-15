@@ -1,5 +1,6 @@
 import {
   AuthSession,
+  DASHBOARD_MODULES,
   hasModuleAccess,
   MODULES,
   ModuleKey,
@@ -22,6 +23,7 @@ export interface NavItem {
   url: string;
   icon: LucideIcon;
   module: ModuleKey;
+  anyOfModules?: ModuleKey[];
 }
 
 export interface NavSection {
@@ -36,6 +38,7 @@ export const DASHBOARD_ITEM: NavItem = {
   url: "/job-reporting/dashboard",
   icon: LayoutDashboard,
   module: MODULES.REPORT,
+  anyOfModules: DASHBOARD_MODULES,
 };
 
 export const NAV_SECTIONS: NavSection[] = [
@@ -63,10 +66,20 @@ export const SETTINGS_ITEMS: NavItem[] = [
 export const isActive = (pathname: string, url: string) =>
   pathname === url || pathname.startsWith(url + "/");
 
+export const hasNavItemAccess = (
+  session: AuthSession,
+  item: NavItem,
+): boolean => {
+  if (item.anyOfModules && item.anyOfModules.length > 0) {
+    return item.anyOfModules.some((m) => hasModuleAccess(session, m));
+  }
+  return hasModuleAccess(session, item.module);
+};
+
 export const getDefaultAuthorizedRoute = (
   session: AuthSession,
 ): string | null => {
   const candidates = [...ALL_ITEMS, ...SETTINGS_ITEMS];
-  const match = candidates.find((item) => hasModuleAccess(session, item.module));
+  const match = candidates.find((item) => hasNavItemAccess(session, item));
   return match?.url ?? null;
 };

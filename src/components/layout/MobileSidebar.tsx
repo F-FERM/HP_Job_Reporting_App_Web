@@ -1,9 +1,9 @@
 "use client";
 
-import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
+import { useAuthSession } from "@/src/hooks/usePermissions";
 import Link from "next/link";
 import { useMemo } from "react";
-import { ALL_ITEMS, DASHBOARD_ITEM, isActive } from "./NavConfig";
+import { ALL_ITEMS, DASHBOARD_ITEM, hasNavItemAccess, isActive } from "./NavConfig";
 
 interface MobileSidebarProps {
   pathname: string;
@@ -18,7 +18,7 @@ export default function MobileSidebar({ pathname }: MobileSidebarProps) {
     return ALL_ITEMS.filter(
       (item) =>
         item.url !== DASHBOARD_ITEM.url &&
-        hasModuleAccess(session, item.module),
+        hasNavItemAccess(session, item),
     );
   }, [session]);
 
