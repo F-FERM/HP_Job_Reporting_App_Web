@@ -7,8 +7,9 @@ import Sidebar from "@/src/components/layout/Sidebar";
 import { useAuthSession } from "@/src/hooks/usePermissions";
 import { clearAuthSession } from "@/src/utility/persistAuthSession";
 import { useQueryClient } from "@tanstack/react-query";
+import { Loader } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 
 function SidebarWithPath() {
   const pathname = usePathname() ?? "";
@@ -40,9 +41,23 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const handleLogout = () => {
     clearAuthSession();
     queryClient.clear();
-    router.push("/login");
     setIsProfileModalOpen(false);
+    router.replace("/login");
   };
+
+  useEffect(() => {
+    if (session.isLoaded && !session.isAuthenticated) {
+      router.replace("/login");
+    }
+  }, [session.isLoaded, session.isAuthenticated, router]);
+
+  if (session.isLoaded && !session.isAuthenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F6F8FA]">
+        <Loader size={28} className="animate-spin text-primary" />
+      </div>
+    );
+  }
 
 
   return (

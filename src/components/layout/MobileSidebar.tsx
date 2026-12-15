@@ -3,7 +3,7 @@
 import { hasModuleAccess, useAuthSession } from "@/src/hooks/usePermissions";
 import Link from "next/link";
 import { useMemo } from "react";
-import { ALL_ITEMS, isActive } from "./NavConfig";
+import { ALL_ITEMS, DASHBOARD_ITEM, isActive } from "./NavConfig";
 
 interface MobileSidebarProps {
   pathname: string;
@@ -14,7 +14,12 @@ export default function MobileSidebar({ pathname }: MobileSidebarProps) {
 
   const visibleItems = useMemo(() => {
     if (!session.isLoaded) return [];
-    return ALL_ITEMS.filter((item) => hasModuleAccess(session, item.module));
+    // Dashboard lives in the top Navbar near Settings on mobile to avoid bottom nav crowding
+    return ALL_ITEMS.filter(
+      (item) =>
+        item.url !== DASHBOARD_ITEM.url &&
+        hasModuleAccess(session, item.module),
+    );
   }, [session]);
 
   if (visibleItems.length === 0) {
