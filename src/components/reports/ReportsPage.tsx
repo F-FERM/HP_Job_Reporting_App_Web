@@ -818,7 +818,7 @@ export default function ReportsPage() {
           <div className="mb-4 flex items-start justify-between border-b border-gray-300 pb-3">
             <div>
               <h1 className="text-[18px] font-bold text-black">
-                HP Job Reporting — Reports & Search
+                HP Suite — Reports & Search
               </h1>
               <p className="mt-1 text-[11px] text-gray-600">
                 {activeFilterSummary.length > 0

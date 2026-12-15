@@ -53,7 +53,7 @@ export function InstallAppButton({
         onClick={handleInstallClick}
         disabled={isInstalling}
         aria-label="Install App"
-        title="Install HP Job Reporting App"
+        title="Install HP Suite App"
         className={cn(
           variant === "navbar"
             ? "h-9 w-9 rounded-lg border-primary/25 bg-primary/5 px-0 text-primary hover:bg-primary hover:text-white sm:w-auto sm:gap-1.5 sm:px-3 sm:text-xs sm:font-medium sm:normal-case"
@@ -72,7 +72,7 @@ export function InstallAppButton({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-semibold">
               <Smartphone className="h-5 w-5 text-primary" aria-hidden="true" />
-              Install HP Job Reporting on iOS
+              Install HP Suite on iOS
             </DialogTitle>
             <DialogDescription>
               {isIOS
@@ -116,7 +116,7 @@ export function InstallAppButton({
               </span>
               <span className="leading-relaxed">
                 Tap <strong>Add</strong> in the top-right corner to launch HP
-                Job Reporting from your Home Screen.
+                Suite from your Home Screen.
               </span>
             </li>
           </ol>

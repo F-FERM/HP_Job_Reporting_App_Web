@@ -278,7 +278,7 @@ self.addEventListener("push", (event) => {
   if (!event.data) return;
 
   let payload = {
-    title: "HP Job Reporting",
+    title: "HP Suite",
     body: "You have a new notification.",
     icon: "/icons/icon-192x192.png",
     badge: "/icons/icon-192x192.png",
