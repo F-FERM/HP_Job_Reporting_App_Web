@@ -112,12 +112,34 @@ const wrapCls = "min-w-0 [overflow-wrap:anywhere]";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const {
-    canRead: canReadReport,
-    isLoaded,
-    hasAccess: hasReportAccess,
-  } = usePermissions(MODULES.REPORT);
+  const summaryPerm = usePermissions(MODULES.REPORT_SUMMARY);
+  const dailyTrendPerm = usePermissions(MODULES.REPORT_DAILY_TREND);
+  const byLocationPerm = usePermissions(MODULES.REPORT_BY_LOCATION);
+  const byCustomerPerm = usePermissions(MODULES.REPORT_BY_CUSTOMER);
+  const byUserPerm = usePermissions(MODULES.REPORT_BY_USER);
+  const recentEntriesPerm = usePermissions(MODULES.REPORT_RECENT_ENTRIES);
   const { canRead: canReadJobEntry } = usePermissions(MODULES.JOB_ENTRY_FORM);
+
+  const isLoaded = summaryPerm.isLoaded;
+  const hasAnyDashboardAccess =
+    summaryPerm.hasAccess ||
+    dailyTrendPerm.hasAccess ||
+    byLocationPerm.hasAccess ||
+    byCustomerPerm.hasAccess ||
+    byUserPerm.hasAccess ||
+    recentEntriesPerm.hasAccess;
+
+  const canViewSummary = summaryPerm.canRead;
+  const canViewDailyTrend = dailyTrendPerm.canRead;
+  const canViewByLocation = byLocationPerm.canRead;
+  const canViewByCustomer = byCustomerPerm.canRead;
+  const canViewByUser = byUserPerm.canRead;
+  const canViewRecentEntries = recentEntriesPerm.canRead;
+
+  const visibleBreakdownCount =
+    Number(canViewByLocation) +
+    Number(canViewByCustomer) +
+    Number(canViewByUser);
 
   const defaultRange = useSyncExternalStore(
     subscribeNoop,
@@ -131,7 +153,13 @@ export default function DashboardPage() {
   const startDate = customRange ? customRange.start : defaultRange.start;
   const endDate = customRange ? customRange.end : defaultRange.end;
 
-  const canViewDashboard = canReadReport || canReadJobEntry;
+  const canViewDashboard =
+    canViewSummary ||
+    canViewDailyTrend ||
+    canViewByLocation ||
+    canViewByCustomer ||
+    canViewByUser ||
+    canViewRecentEntries;
 
   const {
     data: res,
@@ -166,7 +194,7 @@ export default function DashboardPage() {
 
   const fadeCls = isPlaceholderData ? "opacity-60" : "";
 
-  if (isLoaded && !hasReportAccess && !canReadJobEntry) {
+  if (isLoaded && !hasAnyDashboardAccess) {
     return <NoPermission />;
   }
 
@@ -230,213 +258,237 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          {/* KPI cards */}
-          <section
-            className={`grid min-w-0 grid-cols-1 gap-2.5 transition-opacity min-[400px]:grid-cols-2 sm:gap-3 lg:grid-cols-4 ${fadeCls}`}
-          >
-            <KpiCard
-              label="Final Total Amount"
-              value={`AED ${formatAmount(summary?.finalTotalAmount ?? 0)}`}
-              subLabel="Net total incl. VAT"
-              icon={<Wallet className="size-4 text-primary" />}
-              tone="blue"
-              loading={isLoading}
-            />
-            <KpiCard
-              label="Job Entries"
-              value={(summary?.jobEntryCount ?? 0).toLocaleString("en-IN")}
-              subLabel="Submitted job forms"
-              icon={<Briefcase className="size-4 text-[#4F46E5]" />}
-              tone="indigo"
-              loading={isLoading}
-            />
-            <KpiCard
-              label="Base Amount"
-              value={`AED ${formatAmount(summary?.baseAmount ?? 0)}`}
-              subLabel="Before VAT"
-              icon={<Layers className="size-4 text-[#0D9488]" />}
-              tone="teal"
-              loading={isLoading}
-            />
-            <KpiCard
-              label="VAT Amount"
-              value={`AED ${formatAmount(summary?.vatAmount ?? 0)}`}
-              subLabel={`Taxable: AED ${formatAmount(summary?.taxableAmount ?? 0)}`}
-              icon={<Receipt className="size-4 text-[#D97706]" />}
-              tone="amber"
-              loading={isLoading}
-            />
-          </section>
-
-          {/* Daily trend bar chart */}
-          <section className={`min-w-0 transition-opacity ${fadeCls}`}>
-            <DailyTrendCard items={dailyTrend} loading={isLoading} />
-          </section>
-
-          {/* Breakdowns */}
-          <section
-            className={`grid min-w-0 grid-cols-1 gap-3 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${fadeCls}`}
-          >
-            <BreakdownCard
-              title="By Location"
-              icon={<MapPin className="size-4 text-primary" />}
-              loading={isLoading}
-              emptyText="No location data for this period."
-              items={byLocation.map((loc) => ({
-                id: loc._id,
-                title: loc.name || "Unknown",
-                count: loc.jobEntryCount,
-                amount: loc.finalTotalAmount,
-              }))}
-            />
-            <BreakdownCard
-              title="By Customer"
-              icon={<Users className="size-4 text-[#0D9488]" />}
-              loading={isLoading}
-              emptyText="No customer data for this period."
-              accentClass="bg-[#0D9488]"
-              items={byCustomer.map((cust) => ({
-                id: cust._id,
-                title: cust.name || "Unknown",
-                count: cust.jobEntryCount,
-                amount: cust.finalTotalAmount,
-              }))}
-            />
-            <BreakdownCard
-              title="By User"
-              icon={<UserCheck className="size-4 text-[#4F46E5]" />}
-              loading={isLoading}
-              emptyText="No user data for this period."
-              accentClass="bg-[#4F46E5]"
-              className="md:col-span-2 xl:col-span-1"
-              items={byUser.map((u) => ({
-                id: u._id,
-                title: u.name || u.username || "Unknown",
-                subtitle: u.username ? `@${u.username}` : undefined,
-                count: u.jobEntryCount,
-                amount: u.finalTotalAmount,
-              }))}
-            />
-          </section>
-
-          {/* Recent entries */}
-          <section
-            className={`min-w-0 overflow-hidden rounded-[10px] border border-[#D5D5D5] bg-white transition-opacity ${fadeCls}`}
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-[#EFEFEF] px-3 py-3 sm:px-5">
-              <div className="flex min-w-0 items-center gap-2">
-                <CalendarDays className="size-4 shrink-0 text-primary" />
-                <h2 className="truncate text-[14px] font-semibold text-black sm:text-[15px]">
-                  Recent Entries
-                </h2>
-              </div>
-              {canReadJobEntry && (
-                <button
-                  type="button"
-                  onClick={() => router.push("/job-reporting/job-entry")}
-                  className="shrink-0 py-1 text-[12px] font-medium text-primary hover:underline"
-                >
-                  View all jobs
-                </button>
-              )}
-            </div>
-
-            {/* One table for all screens: scrolls left-right and top-bottom */}
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Recent entries table"
-              className="max-h-[420px] w-full overflow-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] sm:max-h-[480px]"
+          {/* KPI cards (Report: Summary) */}
+          {canViewSummary && (
+            <section
+              className={`grid min-w-0 grid-cols-1 gap-2.5 transition-opacity min-[400px]:grid-cols-2 sm:gap-3 lg:grid-cols-4 ${fadeCls}`}
             >
-              <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[12px] text-[#334155] lg:text-[13px]">
-                <thead>
-                  <tr>
-                    <th className={thCls}>Date</th>
-                    <th className={thCls}>Book Serial No</th>
-                    <th className={thCls}>Customer</th>
-                    <th className={thCls}>Location</th>
-                    <th className={thCls}>Created By</th>
-                    <th className={`${thCls} !text-right`}>Final Total</th>
-                  </tr>
-                </thead>
-                <tbody className="[&_td]:border-b [&_td]:border-[#EFEFEF]">
-                  {isLoading ? (
-                    Array.from({ length: 4 }).map((_, i) => (
-                      <tr key={i}>
-                        {Array.from({ length: 6 }).map((__, c) => (
-                          <td key={c} className={tdCls}>
-                            <Skeleton className="h-4 w-full min-w-[70px]" />
-                          </td>
-                        ))}
-                      </tr>
-                    ))
-                  ) : recentEntries.length === 0 ? (
+              <KpiCard
+                label="Final Total Amount"
+                value={`AED ${formatAmount(summary?.finalTotalAmount ?? 0)}`}
+                subLabel="Net total incl. VAT"
+                icon={<Wallet className="size-4 text-primary" />}
+                tone="blue"
+                loading={isLoading}
+              />
+              <KpiCard
+                label="Job Entries"
+                value={(summary?.jobEntryCount ?? 0).toLocaleString("en-IN")}
+                subLabel="Submitted job forms"
+                icon={<Briefcase className="size-4 text-[#4F46E5]" />}
+                tone="indigo"
+                loading={isLoading}
+              />
+              <KpiCard
+                label="Base Amount"
+                value={`AED ${formatAmount(summary?.baseAmount ?? 0)}`}
+                subLabel="Before VAT"
+                icon={<Layers className="size-4 text-[#0D9488]" />}
+                tone="teal"
+                loading={isLoading}
+              />
+              <KpiCard
+                label="VAT Amount"
+                value={`AED ${formatAmount(summary?.vatAmount ?? 0)}`}
+                subLabel={`Taxable: AED ${formatAmount(summary?.taxableAmount ?? 0)}`}
+                icon={<Receipt className="size-4 text-[#D97706]" />}
+                tone="amber"
+                loading={isLoading}
+              />
+            </section>
+          )}
+
+          {/* Daily trend bar chart (Report: Daily Trend) */}
+          {canViewDailyTrend && (
+            <section className={`min-w-0 transition-opacity ${fadeCls}`}>
+              <DailyTrendCard items={dailyTrend} loading={isLoading} />
+            </section>
+          )}
+
+          {/* Breakdowns (By Location / By Customer / By User) */}
+          {visibleBreakdownCount > 0 && (
+            <section
+              className={`grid min-w-0 grid-cols-1 gap-3 transition-opacity ${
+                visibleBreakdownCount === 1
+                  ? ""
+                  : visibleBreakdownCount === 2
+                    ? "md:grid-cols-2"
+                    : "md:grid-cols-2 xl:grid-cols-3"
+              } ${fadeCls}`}
+            >
+              {canViewByLocation && (
+                <BreakdownCard
+                  title="By Location"
+                  icon={<MapPin className="size-4 text-primary" />}
+                  loading={isLoading}
+                  emptyText="No location data for this period."
+                  items={byLocation.map((loc) => ({
+                    id: loc._id,
+                    title: loc.name || "Unknown",
+                    count: loc.jobEntryCount,
+                    amount: loc.finalTotalAmount,
+                  }))}
+                />
+              )}
+              {canViewByCustomer && (
+                <BreakdownCard
+                  title="By Customer"
+                  icon={<Users className="size-4 text-[#0D9488]" />}
+                  loading={isLoading}
+                  emptyText="No customer data for this period."
+                  accentClass="bg-[#0D9488]"
+                  items={byCustomer.map((cust) => ({
+                    id: cust._id,
+                    title: cust.name || "Unknown",
+                    count: cust.jobEntryCount,
+                    amount: cust.finalTotalAmount,
+                  }))}
+                />
+              )}
+              {canViewByUser && (
+                <BreakdownCard
+                  title="By User"
+                  icon={<UserCheck className="size-4 text-[#4F46E5]" />}
+                  loading={isLoading}
+                  emptyText="No user data for this period."
+                  accentClass="bg-[#4F46E5]"
+                  className={
+                    visibleBreakdownCount === 3
+                      ? "md:col-span-2 xl:col-span-1"
+                      : ""
+                  }
+                  items={byUser.map((u) => ({
+                    id: u._id,
+                    title: u.name || u.username || "Unknown",
+                    subtitle: u.username ? `@${u.username}` : undefined,
+                    count: u.jobEntryCount,
+                    amount: u.finalTotalAmount,
+                  }))}
+                />
+              )}
+            </section>
+          )}
+
+          {/* Recent entries (Report: Recent Entries) */}
+          {canViewRecentEntries && (
+            <section
+              className={`min-w-0 overflow-hidden rounded-[10px] border border-[#D5D5D5] bg-white transition-opacity ${fadeCls}`}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#EFEFEF] px-3 py-3 sm:px-5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <CalendarDays className="size-4 shrink-0 text-primary" />
+                  <h2 className="truncate text-[14px] font-semibold text-black sm:text-[15px]">
+                    Recent Entries
+                  </h2>
+                </div>
+                {canReadJobEntry && (
+                  <button
+                    type="button"
+                    onClick={() => router.push("/job-reporting/job-entry")}
+                    className="shrink-0 py-1 text-[12px] font-medium text-primary hover:underline"
+                  >
+                    View all jobs
+                  </button>
+                )}
+              </div>
+
+              {/* One table for all screens: scrolls left-right and top-bottom */}
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Recent entries table"
+                className="max-h-[420px] w-full overflow-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] sm:max-h-[480px]"
+              >
+                <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[12px] text-[#334155] lg:text-[13px]">
+                  <thead>
                     <tr>
-                      <td colSpan={6} className="py-10 text-[#848484]">
-                        {/* stays in view while the table is scrolled sideways */}
-                        <span className="sticky left-4">
-                          No recent entries found.
-                        </span>
-                      </td>
+                      <th className={thCls}>Date</th>
+                      <th className={thCls}>Book Serial No</th>
+                      <th className={thCls}>Customer</th>
+                      <th className={thCls}>Location</th>
+                      <th className={thCls}>Created By</th>
+                      <th className={`${thCls} !text-right`}>Final Total</th>
                     </tr>
-                  ) : (
-                    recentEntries.map((entry) => (
-                      <tr
-                        key={entry._id}
-                        onClick={
-                          canReadJobEntry
-                            ? () =>
-                                router.push(
-                                  `/job-reporting/job-entry/${entry._id}`,
-                                )
-                            : undefined
-                        }
-                        className={`even:bg-[#F8FAFC] ${
-                          canReadJobEntry
-                            ? "cursor-pointer hover:bg-[#EDF2FF]/60"
-                            : ""
-                        }`}
-                      >
-                        <td className={`${tdCls} whitespace-nowrap`}>
-                          {formatDateShort(entry.date)}
-                        </td>
-                        <td
-                          className={`${tdCls} whitespace-nowrap font-medium text-black`}
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            {entry.bookSerialNo || "-"}
-                            {canReadJobEntry && (
-                              <ExternalLink className="size-3 shrink-0 text-[#848484]" />
-                            )}
+                  </thead>
+                  <tbody className="[&_td]:border-b [&_td]:border-[#EFEFEF]">
+                    {isLoading ? (
+                      Array.from({ length: 4 }).map((_, i) => (
+                        <tr key={i}>
+                          {Array.from({ length: 6 }).map((__, c) => (
+                            <td key={c} className={tdCls}>
+                              <Skeleton className="h-4 w-full min-w-[70px]" />
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    ) : recentEntries.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-[#848484]">
+                          {/* stays in view while the table is scrolled sideways */}
+                          <span className="sticky left-4">
+                            No recent entries found.
                           </span>
                         </td>
-                        <td className={`${tdCls} font-medium text-black`}>
-                          <div className="w-[180px] [overflow-wrap:anywhere]">
-                            {entry.customerName || "-"}
-                          </div>
-                        </td>
-                        <td className={tdCls}>
-                          <div className="w-[140px] [overflow-wrap:anywhere]">
-                            {entry.locationName || "-"}
-                          </div>
-                        </td>
-                        <td className={tdCls}>
-                          <div className="w-[120px] [overflow-wrap:anywhere]">
-                            {entry.creatorName || "-"}
-                          </div>
-                        </td>
-                        <td
-                          className={`${tdCls} whitespace-nowrap text-right font-semibold tabular-nums text-black`}
-                        >
-                          AED {formatAmount(entry.finalTotalAmount)}
-                        </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                    ) : (
+                      recentEntries.map((entry) => (
+                        <tr
+                          key={entry._id}
+                          onClick={
+                            canReadJobEntry
+                              ? () =>
+                                  router.push(
+                                    `/job-reporting/job-entry/${entry._id}`,
+                                  )
+                              : undefined
+                          }
+                          className={`even:bg-[#F8FAFC] ${
+                            canReadJobEntry
+                              ? "cursor-pointer hover:bg-[#EDF2FF]/60"
+                              : ""
+                          }`}
+                        >
+                          <td className={`${tdCls} whitespace-nowrap`}>
+                            {formatDateShort(entry.date)}
+                          </td>
+                          <td
+                            className={`${tdCls} whitespace-nowrap font-medium text-black`}
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              {entry.bookSerialNo || "-"}
+                              {canReadJobEntry && (
+                                <ExternalLink className="size-3 shrink-0 text-[#848484]" />
+                              )}
+                            </span>
+                          </td>
+                          <td className={`${tdCls} font-medium text-black`}>
+                            <div className="w-[180px] [overflow-wrap:anywhere]">
+                              {entry.customerName || "-"}
+                            </div>
+                          </td>
+                          <td className={tdCls}>
+                            <div className="w-[140px] [overflow-wrap:anywhere]">
+                              {entry.locationName || "-"}
+                            </div>
+                          </td>
+                          <td className={tdCls}>
+                            <div className="w-[120px] [overflow-wrap:anywhere]">
+                              {entry.creatorName || "-"}
+                            </div>
+                          </td>
+                          <td
+                            className={`${tdCls} whitespace-nowrap text-right font-semibold tabular-nums text-black`}
+                          >
+                            AED {formatAmount(entry.finalTotalAmount)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>
