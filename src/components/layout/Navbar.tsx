@@ -8,7 +8,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { InstallAppButton } from "@/src/components/pwa/InstallAppButton";
 import Logo from "./Logo";
-import { DASHBOARD_ITEM, isActive, SETTINGS_ITEMS } from "./NavConfig";
+import {
+  DASHBOARD_ITEM,
+  hasNavItemAccess,
+  isActive,
+  SETTINGS_ITEMS,
+} from "./NavConfig";
 
 function MobileDashboardLink({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname() ?? "";
@@ -68,7 +73,7 @@ export default function Navbar({
 
   const canViewDashboard = useMemo(() => {
     if (!session.isLoaded) return false;
-    return hasModuleAccess(session, DASHBOARD_ITEM.module);
+    return hasNavItemAccess(session, DASHBOARD_ITEM);
   }, [session]);
 
   // Close dropdowns on outside click / touch / Escape
