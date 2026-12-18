@@ -1,13 +1,22 @@
 "use client";
 
+import { ExportJobExcelApi } from "@/src/api/job-form/api/exportExcel";
+import { triggerBlobDownload } from "@/src/api/job-form/api/exportHelpers";
 import { ListJobFormByIdApi } from "@/src/api/job-form/api/getById";
 import { Button } from "@/src/components/ui/button";
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, ImageOff } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ExternalLink,
+  FileSpreadsheet,
+  ImageOff,
+  Loader2,
+} from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { ReactNode, useState } from "react";
+import { toast } from "sonner";
 import NoPermission from "../common/NoPermission";
 import ErrorHandling from "../Error/ErrorHandling";
 import {
@@ -358,6 +367,17 @@ export default function JobFormDetail() {
     enabled: !!id && isLoaded && canRead,
   });
 
+  const { mutate: exportExcel, isPending: isExporting } = useMutation({
+    mutationFn: () => ExportJobExcelApi(String(id)),
+    onSuccess: ({ blob, filename }) => {
+      triggerBlobDownload(blob, filename);
+      toast.success("Excel exported successfully");
+    },
+    onError: (err: Error) => {
+      toast.error(err?.message || "Failed to export Excel");
+    },
+  });
+
   const job = ((data as any)?.data ?? data) as JobForm | undefined;
 
   if (isLoaded && !canRead) {
@@ -422,6 +442,29 @@ export default function JobFormDetail() {
               )}
             </span>
           </header>
+
+          {/* Actions bar */}
+          <div className="flex justify-end border-b border-[#BDBDBD] px-3 py-2.5 sm:px-6 sm:py-3">
+            <Button
+              type="button"
+              variant="create"
+              className=" sm:w-auto"
+              disabled={isExporting}
+              onClick={() => exportExcel()}
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Exporting...
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="size-4" />
+                  Export CSV
+                </>
+              )}
+            </Button>
+          </div>
 
           {/*
             Body
