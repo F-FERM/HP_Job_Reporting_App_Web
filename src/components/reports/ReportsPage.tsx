@@ -7,7 +7,12 @@ import { ListLocationApi } from "@/src/api/location/api/getAll";
 import { ListUserApi } from "@/src/api/users/api/getAll";
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
-import { formatAmount, grandTotalOf, jobCodesOf } from "@/src/utility/JobForm";
+import {
+  customerCodeOf,
+  customerNameOf,
+  formatAmount,
+  grandTotalOf,
+} from "@/src/utility/JobForm";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -67,15 +72,21 @@ const formatReportDate = (d?: string) => {
 
 const uniqueLposOf = (job: JobForm) =>
   Array.from(
-    new Set((job.items ?? []).map((it) => it.lpoNumber?.trim()).filter(Boolean)),
+    new Set(
+      [
+        job.lpoNumber?.trim(),
+        ...(job.items ?? []).map((it) => it.lpoNumber?.trim()),
+      ].filter(Boolean),
+    ),
   );
 
 const mapJobToReportRow = (job: JobForm) => ({
   id: job._id,
   date: formatReportDate(job.date),
-  codeText: jobCodesOf(job).join(", ") || "-",
+  serialNumber: job.serialNo?.trim() || job.bookSerialNo?.trim() || "-",
   lpoText: uniqueLposOf(job).join(", ") || "-",
-  customerName: job.customerNameSnapshot || job.customerId?.name || "-",
+  customerCode: customerCodeOf(job) || "-",
+  customerName: customerNameOf(job) || "-",
   userName: job.createdBy?.name || job.createdBy?.username || "-",
   locationName: job.locationNameSnapshot || job.locationId?.name || "-",
   amount: formatAmount(grandTotalOf(job)),
@@ -117,8 +128,41 @@ const stickyCol =
 
 export default function ReportsPage() {
   const router = useRouter();
-  const { canRead, isLoaded, hasAccess } = usePermissions(MODULES.REPORT);
+  const reportPerm = usePermissions(MODULES.REPORT);
+  const dateFilterPerm = usePermissions(MODULES.REPORT_FILTER_DATE);
+  const customerFilterPerm = usePermissions(MODULES.REPORT_FILTER_CUSTOMER);
+  const locationFilterPerm = usePermissions(MODULES.REPORT_FILTER_LOCATION);
+  const userFilterPerm = usePermissions(MODULES.REPORT_FILTER_USER);
+  const lpoFilterPerm = usePermissions(MODULES.REPORT_FILTER_LPO_NUMBER);
+  const jobCodeFilterPerm = usePermissions(MODULES.REPORT_FILTER_JOB_CODE);
+  const exportPerm = usePermissions(MODULES.REPORT_FILTER_EXPORT);
   const { canRead: canReadJobEntry } = usePermissions(MODULES.JOB_ENTRY_FORM);
+
+  const isLoaded = reportPerm.isLoaded;
+  const hasAccess =
+    reportPerm.hasAccess ||
+    dateFilterPerm.hasAccess ||
+    customerFilterPerm.hasAccess ||
+    locationFilterPerm.hasAccess ||
+    userFilterPerm.hasAccess ||
+    lpoFilterPerm.hasAccess ||
+    jobCodeFilterPerm.hasAccess ||
+    exportPerm.hasAccess;
+  const canRead = reportPerm.canRead;
+  const canFilterDate = dateFilterPerm.canRead;
+  const canFilterCustomer = customerFilterPerm.canRead;
+  const canFilterLocation = locationFilterPerm.canRead;
+  const canFilterUser = userFilterPerm.canRead;
+  const canFilterLpo = lpoFilterPerm.canRead;
+  const canFilterJobCode = jobCodeFilterPerm.canRead;
+  const canExportReport = exportPerm.canRead;
+  const hasAnyFilterPermission =
+    canFilterDate ||
+    canFilterCustomer ||
+    canFilterLocation ||
+    canFilterUser ||
+    canFilterLpo ||
+    canFilterJobCode;
 
   // Filters
   const [dateFrom, setDateFrom] = useState("");
@@ -148,13 +192,13 @@ export default function ReportsPage() {
   const [pageSize, setPageSize] = useState(10);
 
   const activeFilterCount = [
-    dateFrom,
-    dateTo,
-    customerId,
-    locationId,
-    userId,
-    lpoInput.trim(),
-    jobCodeInput.trim(),
+    canFilterDate ? dateFrom : "",
+    canFilterDate ? dateTo : "",
+    canFilterCustomer ? customerId : "",
+    canFilterLocation ? locationId : "",
+    canFilterUser ? userId : "",
+    canFilterLpo ? lpoInput.trim() : "",
+    canFilterJobCode ? jobCodeInput.trim() : "",
   ].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
 
@@ -174,7 +218,7 @@ export default function ReportsPage() {
     queryKey: ["reportCustomerOptions", debCustomerSearch],
     queryFn: () =>
       ListCustomerApi({ page: 1, limit: OPTIONS_LIMIT, search: debCustomerSearch }),
-    enabled: isLoaded && canRead,
+    enabled: isLoaded && canRead && canFilterCustomer,
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -183,7 +227,7 @@ export default function ReportsPage() {
     queryKey: ["reportLocationOptions", debLocationSearch],
     queryFn: () =>
       ListLocationApi({ page: 1, limit: OPTIONS_LIMIT, search: debLocationSearch }),
-    enabled: isLoaded && canRead,
+    enabled: isLoaded && canRead && canFilterLocation,
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -192,7 +236,7 @@ export default function ReportsPage() {
     queryKey: ["reportUserOptions", debUserSearch],
     queryFn: () =>
       ListUserApi({ page: 1, limit: OPTIONS_LIMIT, search: debUserSearch }),
-    enabled: isLoaded && canRead,
+    enabled: isLoaded && canRead && canFilterUser,
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -219,15 +263,29 @@ export default function ReportsPage() {
   // Jobs report query
   const activeFilterParams = useMemo(
     () => ({
-      dateFrom: dateFrom || undefined,
-      dateTo: dateTo || undefined,
-      customerId: customerId || undefined,
-      locationId: locationId || undefined,
-      userId: userId || undefined,
-      lpoNumber: debLpo || undefined,
-      jobCode: debJobCode || undefined,
+      dateFrom: (canFilterDate && dateFrom) || undefined,
+      dateTo: (canFilterDate && dateTo) || undefined,
+      customerId: (canFilterCustomer && customerId) || undefined,
+      locationId: (canFilterLocation && locationId) || undefined,
+      userId: (canFilterUser && userId) || undefined,
+      lpoNumber: (canFilterLpo && debLpo) || undefined,
+      jobCode: (canFilterJobCode && debJobCode) || undefined,
     }),
-    [dateFrom, dateTo, customerId, locationId, userId, debLpo, debJobCode],
+    [
+      canFilterDate,
+      canFilterCustomer,
+      canFilterLocation,
+      canFilterUser,
+      canFilterLpo,
+      canFilterJobCode,
+      dateFrom,
+      dateTo,
+      customerId,
+      locationId,
+      userId,
+      debLpo,
+      debJobCode,
+    ],
   );
 
   const { data, isLoading, isPlaceholderData, isError, error } = useQuery({
@@ -337,29 +395,35 @@ export default function ReportsPage() {
 
   const activeFilterSummary = useMemo(() => {
     const parts: string[] = [];
-    if (dateFrom) parts.push(`From: ${formatReportDate(dateFrom)}`);
-    if (dateTo) parts.push(`To: ${formatReportDate(dateTo)}`);
-    if (customerId) {
+    if (canFilterDate && dateFrom) parts.push(`From: ${formatReportDate(dateFrom)}`);
+    if (canFilterDate && dateTo) parts.push(`To: ${formatReportDate(dateTo)}`);
+    if (canFilterCustomer && customerId) {
       const label =
         customerOptions.find((c) => c.value === customerId)?.label ??
         customerId;
       parts.push(`Customer: ${label}`);
     }
-    if (locationId) {
+    if (canFilterLocation && locationId) {
       const label =
         locationOptions.find((l) => l.value === locationId)?.label ??
         locationId;
       parts.push(`Location: ${label}`);
     }
-    if (userId) {
+    if (canFilterUser && userId) {
       const label =
         userOptions.find((u) => u.value === userId)?.label ?? userId;
       parts.push(`User: ${label}`);
     }
-    if (debLpo) parts.push(`LPO: ${debLpo}`);
-    if (debJobCode) parts.push(`Job Code: ${debJobCode}`);
+    if (canFilterLpo && debLpo) parts.push(`LPO: ${debLpo}`);
+    if (canFilterJobCode && debJobCode) parts.push(`Job Code: ${debJobCode}`);
     return parts;
   }, [
+    canFilterDate,
+    canFilterCustomer,
+    canFilterLocation,
+    canFilterUser,
+    canFilterLpo,
+    canFilterJobCode,
     dateFrom,
     dateTo,
     customerId,
@@ -425,172 +489,189 @@ export default function ReportsPage() {
         </div>
       ) : (
         <>
-          {/* Mobile filter toggle */}
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((o) => !o)}
-            aria-expanded={filtersOpen}
-            aria-controls="report-filters"
-            className="flex h-11 items-center justify-between rounded-[10px] bg-[#EFEFEF] px-4 text-[13px] font-medium text-black sm:hidden"
-          >
-            <span className="inline-flex items-center gap-2">
-              <SlidersHorizontal className="size-4" />
-              Filters
-              {activeFilterCount > 0 && (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
-                  {activeFilterCount}
-                </span>
-              )}
-            </span>
-            <ChevronDown
-              className={`size-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`}
-            />
-          </button>
-
-          {/* Filters */}
-          <section
-            id="report-filters"
-            className={`${
-              filtersOpen ? "flex" : "hidden"
-            } flex-col gap-3 rounded-[10px] bg-[#EFEFEF] p-3 sm:flex sm:p-5`}
-          >
-            {/* Row 1: From Date, To Date, Customer, Location */}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <Label htmlFor="report-date-from" className={labelCls}>
-                  From Date
-                </Label>
-                <Input
-                  id="report-date-from"
-                  placeholder="Start Date"
-                  type="date"
-                  value={dateFrom}
-                  max={dateTo || undefined}
-                  onChange={(e) => {
-                    setDateFrom(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className={dateInputCls}
-                />
-              </div>
-
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <Label htmlFor="report-date-to" className={labelCls}>
-                  To Date
-                </Label>
-                <Input
-                  id="report-date-to"
-                  type="date"
-                  placeholder="End Date"
-                  value={dateTo}
-                  min={dateFrom || undefined}
-                  onChange={(e) => {
-                    setDateTo(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className={dateInputCls}
-                />
-              </div>
-
-              <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
-                <Label htmlFor="report-customer" className={labelCls}>
-                  Customer
-                </Label>
-                <FilterSelect
-                  id="report-customer"
-                  compact
-                  placeholder="All customers"
-                  options={customerOptions}
-                  value={customerId}
-                  onChange={(val) => {
-                    setCustomerId(val);
-                    setCurrentPage(1);
-                  }}
-                  setSearch={setCustomerSearch}
-                />
-              </div>
-
-              <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
-                <Label htmlFor="report-location" className={labelCls}>
-                  Location
-                </Label>
-                <FilterSelect
-                  id="report-location"
-                  compact
-                  placeholder="All locations"
-                  options={locationOptions}
-                  value={locationId}
-                  onChange={(val) => {
-                    setLocationId(val);
-                    setCurrentPage(1);
-                  }}
-                  setSearch={setLocationSearch}
-                />
-              </div>
-            </div>
-
-            {/* Row 2: Submitted By, LPO No., Job Code */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <Label htmlFor="report-user" className={labelCls}>
-                  Submitted By
-                </Label>
-                <FilterSelect
-                  id="report-user"
-                  compact
-                  placeholder="All users"
-                  options={userOptions}
-                  value={userId}
-                  onChange={(val) => {
-                    setUserId(val);
-                    setCurrentPage(1);
-                  }}
-                  setSearch={setUserSearch}
-                />
-              </div>
-
-              <SearchField
-                id="report-lpo"
-                label="LPO No."
-                placeholder="Search LPO..."
-                value={lpoInput}
-                onChange={(v) => {
-                  setLpoInput(v);
-                  setCurrentPage(1);
-                }}
-                clearLabel="Clear LPO filter"
-              />
-
-              <SearchField
-                id="report-job-code"
-                label="Job Code"
-                placeholder="Search code..."
-                value={jobCodeInput}
-                onChange={(v) => {
-                  setJobCodeInput(v);
-                  setCurrentPage(1);
-                }}
-                clearLabel="Clear Job Code filter"
-                className="sm:col-span-2 lg:col-span-1"
-              />
-            </div>
-
-            {/* Mobile-only reset inside the panel */}
-            {hasActiveFilters && (
-              <Button
+          {hasAnyFilterPermission && (
+            <>
+              {/* Mobile filter toggle */}
+              <button
                 type="button"
-                variant="outline"
-                onClick={resetFilters}
-                className="h-9 w-full bg-white text-[13px] sm:hidden"
+                onClick={() => setFiltersOpen((o) => !o)}
+                aria-expanded={filtersOpen}
+                aria-controls="report-filters"
+                className="flex h-11 items-center justify-between rounded-[10px] bg-[#EFEFEF] px-4 text-[13px] font-medium text-black sm:hidden"
               >
-                <RotateCcw className="size-3.5" />
-                Reset Filters
-              </Button>
-            )}
-          </section>
+                <span className="inline-flex items-center gap-2">
+                  <SlidersHorizontal className="size-4" />
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={`size-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {/* Filters */}
+              <section
+                id="report-filters"
+                className={`${
+                  filtersOpen ? "flex" : "hidden"
+                } flex-col gap-3 rounded-[10px] bg-[#EFEFEF] p-3 sm:flex sm:p-5`}
+              >
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {canFilterDate && (
+                    <>
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <Label htmlFor="report-date-from" className={labelCls}>
+                          From Date
+                        </Label>
+                        <Input
+                          id="report-date-from"
+                          placeholder="Start Date"
+                          type="date"
+                          value={dateFrom}
+                          max={dateTo || undefined}
+                          onChange={(e) => {
+                            setDateFrom(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className={dateInputCls}
+                        />
+                      </div>
+
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <Label htmlFor="report-date-to" className={labelCls}>
+                          To Date
+                        </Label>
+                        <Input
+                          id="report-date-to"
+                          type="date"
+                          placeholder="End Date"
+                          value={dateTo}
+                          min={dateFrom || undefined}
+                          onChange={(e) => {
+                            setDateTo(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className={dateInputCls}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {canFilterCustomer && (
+                    <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+                      <Label htmlFor="report-customer" className={labelCls}>
+                        Customer
+                      </Label>
+                      <FilterSelect
+                        id="report-customer"
+                        compact
+                        placeholder="All customers"
+                        options={customerOptions}
+                        value={customerId}
+                        onChange={(val) => {
+                          setCustomerId(val);
+                          setCurrentPage(1);
+                        }}
+                        setSearch={setCustomerSearch}
+                      />
+                    </div>
+                  )}
+
+                  {canFilterLocation && (
+                    <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+                      <Label htmlFor="report-location" className={labelCls}>
+                        Location
+                      </Label>
+                      <FilterSelect
+                        id="report-location"
+                        compact
+                        placeholder="All locations"
+                        options={locationOptions}
+                        value={locationId}
+                        onChange={(val) => {
+                          setLocationId(val);
+                          setCurrentPage(1);
+                        }}
+                        setSearch={setLocationSearch}
+                      />
+                    </div>
+                  )}
+
+                  {canFilterUser && (
+                    <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+                      <Label htmlFor="report-user" className={labelCls}>
+                        Submitted By
+                      </Label>
+                      <FilterSelect
+                        id="report-user"
+                        compact
+                        placeholder="All users"
+                        options={userOptions}
+                        value={userId}
+                        onChange={(val) => {
+                          setUserId(val);
+                          setCurrentPage(1);
+                        }}
+                        setSearch={setUserSearch}
+                      />
+                    </div>
+                  )}
+
+                  {canFilterLpo && (
+                    <SearchField
+                      id="report-lpo"
+                      label="LPO No."
+                      placeholder="Search LPO..."
+                      value={lpoInput}
+                      onChange={(v) => {
+                        setLpoInput(v);
+                        setCurrentPage(1);
+                      }}
+                      clearLabel="Clear LPO filter"
+                      className="col-span-2 sm:col-span-1"
+                    />
+                  )}
+
+                  {canFilterJobCode && (
+                    <SearchField
+                      id="report-job-code"
+                      label="Job Code"
+                      placeholder="Search code..."
+                      value={jobCodeInput}
+                      onChange={(v) => {
+                        setJobCodeInput(v);
+                        setCurrentPage(1);
+                      }}
+                      clearLabel="Clear Job Code filter"
+                      className="col-span-2 sm:col-span-1"
+                    />
+                  )}
+                </div>
+
+                {/* Mobile-only reset inside the panel */}
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                    className="h-9 w-full bg-white text-[13px] sm:hidden"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    Reset Filters
+                  </Button>
+                )}
+              </section>
+            </>
+          )}
 
           {/* Summary & Export cards */}
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <section
+            className={`grid grid-cols-2 gap-3 ${canExportReport ? "lg:grid-cols-3" : ""}`}
+          >
             <div className="flex min-w-0 flex-col justify-center gap-1 rounded-[10px] border border-[#D4E0FF] bg-[#EDF2FF] px-4 py-3 sm:px-5 sm:py-4">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-[#585858]">
                 Total Jobs
@@ -623,57 +704,59 @@ export default function ReportsPage() {
               )}
             </div>
 
-            <div className="col-span-2 flex flex-col justify-center gap-2 rounded-[10px] border border-[#D5DCEB] bg-[#F1F4FA] px-4 py-3 sm:px-5 sm:py-4 lg:col-span-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#585858]">
-                Export Report
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="create"
-                  disabled={isExporting || isPdfExporting || isLoading}
-                  onClick={() => exportCsv()}
-                  className="h-9 min-w-0 flex-1 px-3"
-                >
-                  {isExporting ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      <span>Exporting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="size-4" />
-                      <span>Export CSV</span>
-                    </>
-                  )}
-                </Button>
+            {canExportReport && (
+              <div className="col-span-2 flex flex-col justify-center gap-2 rounded-[10px] border border-[#D5DCEB] bg-[#F1F4FA] px-4 py-3 sm:px-5 sm:py-4 lg:col-span-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#585858]">
+                  Export Report
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="create"
+                    disabled={isExporting || isPdfExporting || isLoading}
+                    onClick={() => exportCsv()}
+                    className="h-9 min-w-0 flex-1 px-3"
+                  >
+                    {isExporting ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Exporting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="size-4" />
+                        <span>Export CSV</span>
+                      </>
+                    )}
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="create"
-                  disabled={
-                    isExporting ||
-                    isPdfExporting ||
-                    isLoading ||
-                    totalJobs === 0
-                  }
-                  onClick={() => exportPdf()}
-                  className="h-9 min-w-0 flex-1 bg-[#0D9488] px-3 hover:bg-[#0F766E]"
-                >
-                  {isPdfExporting ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      <span>Preparing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <FileText className="size-4" />
-                      <span>Export PDF</span>
-                    </>
-                  )}
-                </Button>
+                  <Button
+                    type="button"
+                    variant="create"
+                    disabled={
+                      isExporting ||
+                      isPdfExporting ||
+                      isLoading ||
+                      totalJobs === 0
+                    }
+                    onClick={() => exportPdf()}
+                    className="h-9 min-w-0 flex-1 bg-[#0D9488] px-3 hover:bg-[#0F766E]"
+                  >
+                    {isPdfExporting ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Preparing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="size-4" />
+                        <span>Export PDF</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </section>
 
           {/* Table — shown on every screen size, scrolls sideways when narrow */}
@@ -687,13 +770,14 @@ export default function ReportsPage() {
             </p>
 
             <div className="w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
-              <Table className="min-w-[760px] lg:min-w-0">
+              <Table className="min-w-[860px] lg:min-w-0">
                 <TableHeader>
                   <TableRow className="border-b border-[#D5D5D5] bg-[#EAEFF5] hover:bg-[#EAEFF5]">
                     <TableHead className={`${thCls} ${stickyCol}`}>Date</TableHead>
-                    <TableHead className={thCls}>Job Code</TableHead>
-                    <TableHead className={thCls}>LPO</TableHead>
-                    <TableHead className={thCls}>Customer</TableHead>
+                    <TableHead className={thCls}>Serial Number</TableHead>
+                    <TableHead className={thCls}>LPO Number</TableHead>
+                    <TableHead className={thCls}>Customer Code</TableHead>
+                    <TableHead className={thCls}>Customer Name</TableHead>
                     <TableHead className={thCls}>User</TableHead>
                     <TableHead className={thCls}>Location</TableHead>
                     <TableHead className={`${thCls} text-right`}>
@@ -706,7 +790,7 @@ export default function ReportsPage() {
                   {isLoading ? (
                     Array.from({ length: 6 }).map((_, idx) => (
                       <TableRow key={idx} className="border-b border-[#EFEFEF]">
-                        {Array.from({ length: 7 }).map((__, colIdx) => (
+                        {Array.from({ length: 8 }).map((__, colIdx) => (
                           <TableCell
                             key={colIdx}
                             className={`${cellPad} ${
@@ -719,7 +803,7 @@ export default function ReportsPage() {
                       </TableRow>
                     ))
                   ) : rows.length === 0 ? (
-                    <TableEmpty colSpan={7}>{emptyText}</TableEmpty>
+                    <TableEmpty colSpan={8}>{emptyText}</TableEmpty>
                   ) : (
                     rows.map((row, idx) => {
                       const stripe = idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white";
@@ -745,10 +829,10 @@ export default function ReportsPage() {
                           </TableCell>
                           <TableCell
                             className={`${cellPad} max-w-[140px] truncate font-medium text-black sm:max-w-[180px]`}
-                            title={row.codeText}
+                            title={row.serialNumber}
                           >
                             <span className="inline-flex max-w-full items-center gap-1.5">
-                              <span className="truncate">{row.codeText}</span>
+                              <span className="truncate">{row.serialNumber}</span>
                               {canReadJobEntry && (
                                 <ExternalLink className="size-3 shrink-0 text-[#848484]" />
                               )}
@@ -759,6 +843,12 @@ export default function ReportsPage() {
                             title={row.lpoText}
                           >
                             {row.lpoText}
+                          </TableCell>
+                          <TableCell
+                            className={`${cellPad} max-w-[130px] truncate text-[#475569] sm:max-w-[160px]`}
+                            title={row.customerCode}
+                          >
+                            {row.customerCode}
                           </TableCell>
                           <TableCell
                             className={`${cellPad} max-w-[160px] truncate font-medium text-black sm:max-w-[220px]`}
@@ -860,13 +950,16 @@ export default function ReportsPage() {
                   Date
                 </th>
                 <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
-                  Job Code
+                  Serial Number
                 </th>
                 <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
-                  LPO
+                  LPO Number
                 </th>
                 <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
-                  Customer
+                  Customer Code
+                </th>
+                <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
+                  Customer Name
                 </th>
                 <th className="border border-gray-300 px-2 py-1.5 text-left font-semibold">
                   User
@@ -889,10 +982,13 @@ export default function ReportsPage() {
                     {row.date}
                   </td>
                   <td className="border border-gray-300 px-2 py-1 font-medium">
-                    {row.codeText}
+                    {row.serialNumber}
                   </td>
                   <td className="border border-gray-300 px-2 py-1">
                     {row.lpoText}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1">
+                    {row.customerCode}
                   </td>
                   <td className="border border-gray-300 px-2 py-1">
                     {row.customerName}

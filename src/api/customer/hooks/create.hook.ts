@@ -12,9 +12,14 @@ import { CustomerFormData } from "@/src/components/customer/AddCustomerDialogue"
 export interface CreatedOption {
   _id: string;
   name: string;
+  code?: string;
 }
 
-export const extractCreated = (data: unknown, fallbackName: string): CreatedOption | null => {
+export const extractCreated = (
+  data: unknown,
+  fallbackName: string,
+  fallbackCode?: string,
+): CreatedOption | null => {
   const record =
     data && typeof data === "object" && "data" in data && data.data && typeof data.data === "object"
       ? data.data
@@ -29,7 +34,11 @@ export const extractCreated = (data: unknown, fallbackName: string): CreatedOpti
       "name" in record && typeof record.name === "string" && record.name
         ? record.name
         : fallbackName;
-    return { _id: record._id, name };
+    const code =
+      "code" in record && typeof record.code === "string" && record.code
+        ? record.code
+        : fallbackCode;
+    return { _id: record._id, name, ...(code ? { code } : {}) };
   }
   return null;
 };
@@ -52,7 +61,7 @@ export const useAddCustomer = ({
     onSuccess: (data: unknown, variables) => {
       toast.success("Customer created successfully");
       queryClient.invalidateQueries({ queryKey: ["customerList"] });
-      const created = extractCreated(data, variables.name);
+      const created = extractCreated(data, variables.name, variables.code);
       if (created) onCreated?.(created);
       form.reset();
       onOpenChange(false);

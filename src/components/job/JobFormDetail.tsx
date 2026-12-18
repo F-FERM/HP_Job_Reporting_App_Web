@@ -11,6 +11,7 @@ import { ReactNode, useState } from "react";
 import NoPermission from "../common/NoPermission";
 import ErrorHandling from "../Error/ErrorHandling";
 import {
+  customerDisplayOf,
   formatAmount,
   itemName,
   savedItemFigures,
@@ -208,8 +209,10 @@ function ItemsSection({ job }: { job: JobForm }) {
 
             <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#E0E0E0] pt-2 text-[12px]">
               <div className="min-w-0">
-                <dt className="text-[10px] uppercase text-[#848484]">LPO No.</dt>
-                <dd className="break-words text-black">{it.lpoNumber || "-"}</dd>
+                <dt className="text-[10px] uppercase text-[#848484]">WIN No.</dt>
+                <dd className="break-words text-black">
+                  {it.winNumber || it.lpoNumber || "-"}
+                </dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-[10px] uppercase text-[#848484]">Amount</dt>
@@ -243,7 +246,7 @@ function ItemsSection({ job }: { job: JobForm }) {
               <th className="px-3 py-2 font-semibold">#</th>
               <th className="px-3 py-2 font-semibold">Job Code</th>
               <th className="px-3 py-2 font-semibold">Job Name</th>
-              <th className="px-3 py-2 font-semibold">LPO No.</th>
+              <th className="px-3 py-2 font-semibold">WIN No.</th>
               <th className="px-3 py-2 font-semibold">Remark</th>
               <th className="px-3 py-2 text-right font-semibold">Amount</th>
               <th className="px-3 py-2 text-right font-semibold">VAT</th>
@@ -263,7 +266,9 @@ function ItemsSection({ job }: { job: JobForm }) {
                 <td className="px-3 py-2">
                   {itemName(it) ? <Chip>{itemName(it)}</Chip> : "-"}
                 </td>
-                <td className="px-3 py-2 text-black">{it.lpoNumber || "-"}</td>
+                <td className="px-3 py-2 text-black">
+                  {it.winNumber || it.lpoNumber || "-"}
+                </td>
                 <td className="max-w-[200px] break-words px-3 py-2 text-[#585858]">
                   {it.remark || "-"}
                 </td>
@@ -369,7 +374,7 @@ export default function JobFormDetail() {
     );
   }
 
-  const customerName = job?.customerNameSnapshot || job?.customerId?.name;
+  const customerDisplay = job ? customerDisplayOf(job) : "";
   const locationName = job?.locationNameSnapshot || job?.locationId?.name;
   const codes = (job?.items ?? []).map((it) => it.jobCode).filter(Boolean);
   const headerCode =
@@ -430,10 +435,10 @@ export default function JobFormDetail() {
               <dl className="flex flex-col">
                 <Row label="Date">{formatDate(job.date)}</Row>
                 <Row label="Location">{locationName}</Row>
-                <Row label="Customer Name">
-                  {customerName && (
+                <Row label="Customer">
+                  {customerDisplay && (
                     <span className="flex flex-col">
-                      <span>{customerName}</span>
+                      <span>{customerDisplay}</span>
                       {job.customerId?.phone && (
                         <span className="text-[11px] text-[#848484]">
                           {job.customerId.phone}
@@ -442,7 +447,10 @@ export default function JobFormDetail() {
                     </span>
                   )}
                 </Row>
-                <Row label="Book Serial No.">{job.bookSerialNo}</Row>
+                <Row label="Book Serial No.">
+                  {job.serialNo || job.bookSerialNo}
+                </Row>
+                <Row label="LPO Number">{job.lpoNumber}</Row>
                 <Row label="Items">{String(job.items?.length ?? 0)}</Row>
                 {job.createdBy?.name && (
                   <Row label="Created By">{job.createdBy.name}</Row>

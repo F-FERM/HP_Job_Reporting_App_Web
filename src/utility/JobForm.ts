@@ -60,12 +60,30 @@ export const sumFigures = (rows: ItemFigures[]) =>
 export const itemName = (it: Item) =>
   it.jobNameSnapshot || it.jobNameId?.name || "";
 
-export const jobCodesOf = (j: JobForm) =>
-  (j.items ?? []).map((it) => it.jobCode).filter(Boolean);
+export const jobCodesOf = (j: JobForm): string[] =>
+  (j.items ?? [])
+    .map((it) => it.jobCode)
+    .filter((c): c is string => Boolean(c));
 
 /** Short label for toasts / aria labels */
 export const jobLabelOf = (j: JobForm) =>
   jobCodesOf(j)[0] || j.customerNameSnapshot || j.customerId?.name || "Job";
+
+export const customerCodeOf = (j: Pick<JobForm, "customerId" | "customerCodeSnapshot">) =>
+  j.customerId?.code?.trim() || j.customerCodeSnapshot?.trim() || "";
+
+export const customerNameOf = (j: Pick<JobForm, "customerId" | "customerNameSnapshot">) =>
+  j.customerNameSnapshot?.trim() || j.customerId?.name?.trim() || "";
+
+/** Format as "<customerCode> - <customerName>" when code exists, else name */
+export const customerDisplayOf = (
+  j: Pick<JobForm, "customerId" | "customerNameSnapshot" | "customerCodeSnapshot">,
+) => {
+  const code = customerCodeOf(j);
+  const name = customerNameOf(j);
+  if (code && name) return `${code} - ${name}`;
+  return code || name;
+};
 
 export const grandTotalOf = (j: JobForm) =>
   typeof j.finalTotalAmount === "number"
