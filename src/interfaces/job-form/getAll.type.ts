@@ -31,9 +31,12 @@ export interface JobForm {
   finalTotalAmount: number;
   customerId: CustomerId;
   customerNameSnapshot: string;
+  customerCodeSnapshot?: string;
   bookSerialNo: string;
-  locationId: JobNameId;
-  locationNameSnapshot: string;
+  serialNo?: string;
+  lpoNumber?: string;
+  locationId?: JobNameId | null;
+  locationNameSnapshot?: string;
   hardCopyImageUrls: string[];
   companyId: string;
   submittedAt: string;
@@ -46,16 +49,18 @@ export interface JobForm {
 
 interface CustomerId {
   _id: string;
+  code?: string;
   name: string;
   phone: string;
 }
 
 export interface Item {
-  jobCode: string;
+  jobCode?: string;
+  winNumber?: string;
   jobNameId: JobNameId;
   jobNameSnapshot: string;
-  lpoNumber: string;
-  remark: string;
+  lpoNumber?: string;
+  remark?: string;
   amount: number;
   isVatApplicable?: boolean;
   vatPercentage: number;

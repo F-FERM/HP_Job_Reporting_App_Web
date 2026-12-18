@@ -1,17 +1,18 @@
 export interface AddJobFormPayload {
   date: string;
-  items: Item[];
   customerId: string;
   bookSerialNo: string;
-  locationId: string;
+  lpoNumber?: string;
+  locationId?: string;
   hardCopyImageUrls: string[];
+  items: Item[];
 }
 
 interface Item {
-  jobCode: string;
+  jobCode?: string;
+  winNumber?: string;
   jobNameId: string;
-  lpoNumber: string;
-  remark: string;
+  remark?: string;
   amount: number;
   isVatApplicable: boolean;
   vatPercentage: number;

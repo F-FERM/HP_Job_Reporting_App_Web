@@ -49,6 +49,7 @@ const countryCodes: CountryCode[] = Country.getAllCountries()
 
 // Prefer a sensible country when several share a dial code
 const PREFERRED_ISO: Record<string, string> = {
+  "+971": "AE",
   "+91": "IN",
   "+1": "US",
   "+44": "GB",
@@ -62,7 +63,7 @@ const normalizeCode = (code: string) =>
 const findIsoForCode = (code: string) =>
   PREFERRED_ISO[normalizeCode(code)] ??
   countryCodes.find((c) => c.code === normalizeCode(code))?.isoCode ??
-  "IN";
+  "AE";
 
 const isDesktop = () =>
   typeof window !== "undefined" &&
@@ -101,10 +102,10 @@ const FormPhoneNumberInput = ({
   defaultCountryCode,
 }: PhoneNumberInputProps) => {
   const [selectedCountryCode, setSelectedCountryCode] = useState(
-    normalizeCode(defaultCountryCode ?? "+91"),
+    normalizeCode(defaultCountryCode ?? "+971"),
   );
   const [selectedIso, setSelectedIso] = useState(() =>
-    findIsoForCode(defaultCountryCode ?? "+91"),
+    findIsoForCode(defaultCountryCode ?? "+971"),
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [open, setOpen] = useState(false);
