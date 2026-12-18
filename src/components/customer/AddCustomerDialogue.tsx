@@ -26,12 +26,17 @@ import FormPhoneNumberInput from "../form/FormPhoneNumberInput";
 import { buildPhone, splitPhone } from "../helpers/SplitPhone";
 import { LoadingButton } from "../ui/LoadinButton";
 
-export const DEFAULT_COUNTRY_CODE = "+91";
+export const DEFAULT_COUNTRY_CODE = "+971";
 
-// Only `name` is required. `phone` and `remark` are optional,
+// `code` and `name` are required. `phone` and `remark` are optional,
 // but a phone number that IS entered must be valid.
 const formSchema = z
   .object({
+    code: z
+      .string()
+      .trim()
+      .min(1, "Customer code is required")
+      .max(50, "Customer code must be at most 50 characters"),
     name: z
       .string()
       .trim()
@@ -67,6 +72,7 @@ const formSchema = z
 export type CustomerFormData = z.infer<typeof formSchema>;
 
 const EMPTY: CustomerFormData = {
+  code: "",
   name: "",
   countryCode: DEFAULT_COUNTRY_CODE,
   phone: "",
@@ -87,6 +93,7 @@ interface AddCustomerDialogProps {
 const toFormValues = (c: Partial<Customer>): CustomerFormData => {
   const parts = c.phone ? splitPhone(c.phone) : null;
   return {
+    code: c.code ?? "",
     name: c.name ?? "",
     countryCode: parts?.countryCode || DEFAULT_COUNTRY_CODE,
     phone: parts?.phone ?? "",
@@ -129,8 +136,8 @@ export function AddCustomerDialog({
   const handleSubmit = (data: CustomerFormData) => {
     const phone = (data.phone ?? "").trim();
 
-    // Payload structure unchanged: { name, phone, remark }
     const payload: AddCustomerPayload = {
+      code: data.code.trim(),
       name: data.name.trim(),
       phone: phone ? buildPhone(data.countryCode, phone) : "",
       remark: (data.remark ?? "").trim(),
@@ -198,6 +205,15 @@ export function AddCustomerDialog({
               className="mt-4 flex flex-col gap-4"
               noValidate
             >
+              <FormInput
+                type="text"
+                label="Customer Code"
+                name="code"
+                placeholder="Customer Code"
+                value={form.watch("code")}
+                required
+              />
+
               <FormInput
                 type="text"
                 label="Customer Full Name"

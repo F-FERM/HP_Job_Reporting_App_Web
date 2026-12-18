@@ -31,6 +31,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AddJobFormDialog } from "./AddJobFormDialogue";
 import JobFormCardSkeleton from "./JobFormSkeletonLoading";
 import {
+  customerDisplayOf,
   formatAmount,
   grandTotalOf,
   itemName,
@@ -247,7 +248,7 @@ function ListJobForms() {
           <section className="flex flex-col gap-3 rounded-[10px] bg-[#EFEFEF] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <SearchBar
               icon={Search}
-              placeholder="Search by job code, customer or LPO number..."
+              placeholder="Search by job card no, customer or LPO number..."
               value={query}
               onSearch={(v) => {
                 setQuery(v.trim());
@@ -314,13 +315,14 @@ function ListJobForms() {
                 const items = j.items ?? [];
                 const visibleItems = items.slice(0, MAX_VISIBLE_ITEMS);
                 const hiddenCount = items.length - visibleItems.length;
-                const customerName =
-                  j.customerNameSnapshot || j.customerId?.name || "-";
+                const customerDisplay = customerDisplayOf(j) || "-";
                 const locationName =
                   j.locationNameSnapshot || j.locationId?.name || "-";
-                const lpoNumbers = Array.from(
-                  new Set(items.map((it) => it.lpoNumber).filter(Boolean)),
-                ).join(", ");
+                const lpoNumbers =
+                  j.lpoNumber?.trim() ||
+                  Array.from(
+                    new Set(items.map((it) => it.lpoNumber).filter(Boolean)),
+                  ).join(", ");
                 const imageUrl = j.hardCopyImageUrls?.[0];
                 const editLocked = !isSuperAdmin && isJobEditLocked(j, nowMs);
                 const label = jobLabelOf(j);
@@ -344,9 +346,9 @@ function ListJobForms() {
                         </div>
                         <h3
                           className="truncate text-[14px] font-semibold leading-[1.3] text-black"
-                          title={customerName}
+                          title={customerDisplay}
                         >
-                          {customerName}
+                          {customerDisplay}
                         </h3>
                       </div>
 
@@ -439,12 +441,16 @@ function ListJobForms() {
                       <ul className="flex flex-col gap-[6px]">
                         {visibleItems.map((it, idx) => (
                           <li
-                            key={`${it.jobCode}-${idx}`}
+                            key={`${it.jobCode ?? it.winNumber ?? "item"}-${idx}`}
                             className="flex min-w-0 items-center gap-2"
                           >
-                            <span className="inline-flex h-[18px] max-w-[45%] shrink-0 items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
-                              <span className="truncate">{it.jobCode}</span>
-                            </span>
+                            {(it.jobCode || it.winNumber) && (
+                              <span className="inline-flex h-[18px] max-w-[45%] shrink-0 items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
+                                <span className="truncate">
+                                  {it.jobCode || it.winNumber}
+                                </span>
+                              </span>
+                            )}
                             <span
                               className="min-w-0 flex-1 truncate text-[12px] text-[#6B6B6B]"
                               title={itemName(it)}
@@ -473,7 +479,10 @@ function ListJobForms() {
                     {/* Details */}
                     <div className="grid grid-cols-2 gap-x-3 gap-y-[8px] border-t border-[#BDBDBD] pt-[8px]">
                       <DetailItem label="Location" value={locationName} />
-                      <DetailItem label="Book Serial No" value={j.bookSerialNo} />
+                      <DetailItem
+                        label="Book Serial No"
+                        value={j.serialNo || j.bookSerialNo}
+                      />
                       <div className="col-span-2 min-w-0">
                         <DetailItem label="LPO No" value={lpoNumbers} />
                       </div>

@@ -10,7 +10,7 @@ import {
 import { Form } from "@/src/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus, Settings, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -21,7 +21,6 @@ import { useAddJobForm } from "@/src/api/job-form/hooks/create.hook";
 import { useEditJobForm } from "@/src/api/job-form/hooks/update.hook";
 import { ListJobNamesApi } from "@/src/api/job-names/api/getAll";
 import { ListLocationApi } from "@/src/api/location/api/getAll";
-import { ListNumberSettingsApi } from "@/src/api/number-settings/api/getAll";
 
 import { AddJobFormPayload } from "@/src/interfaces/job-form/create.type";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
@@ -40,17 +39,8 @@ import FormCombobox from "../form/FormCombobox";
 import FormInput from "../form/FormInput";
 import { AddJobNameDialog } from "../job-names/AddJobNameDialogue";
 import { AddLocationDialog } from "../location/AddLocationDialogue";
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "../ui/form";
-import { Input } from "../ui/input";
 import { LoadingButton } from "../ui/LoadinButton";
 import FormImageUpload from "./FormImageUpload";
-import NumberSettingModal from "./NumberSettingModal";
 
 const OPTIONS_LIMIT = 100;
 const MAX_IMAGES = 5;
@@ -65,6 +55,13 @@ const text = (label: string, max = 50) =>
     .min(1, `${label} is required`)
     .max(max, `${label} must be at most ${max} characters`);
 
+const optionalText = (label: string, max = 50) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} must be at most ${max} characters`)
+    .optional();
+
 // FormInput type="number" stores a number ("" when empty)
 const num = (requiredMsg: string, check: (n: number) => string | null) =>
   z.union([z.number(), z.literal("")]).superRefine((v, ctx) => {
@@ -77,9 +74,9 @@ const num = (requiredMsg: string, check: (n: number) => string | null) =>
   });
 
 const itemSchema = z.object({
-  jobCode: text("Job code"),
+  jobCode: optionalText("Job code"),
   jobNameId: z.string().min(1, "Job name is required"),
-  lpoNumber: text("LPO number"),
+  winNumber: optionalText("WIN number"),
   remark: z
     .string()
     .max(250, "Remark must be at most 250 characters")
@@ -93,9 +90,10 @@ const itemSchema = z.object({
 
 const formSchema = z.object({
   date: z.string().min(1, "Date is required"),
-  locationId: z.string().min(1, "Location is required"),
   customerId: z.string().min(1, "Customer is required"),
+  locationId: z.string().optional(),
   bookSerialNo: text("Book serial number"),
+  lpoNumber: optionalText("LPO number"),
   items: z
     .array(itemSchema)
     .min(1, "Add at least one item")
@@ -109,6 +107,9 @@ const formSchema = z.object({
 export type JobFormData = z.infer<typeof formSchema>;
 export type JobItemData = JobFormData["items"][number];
 
+const fallbackCustomerCode = (id: string) =>
+  `CUS-${id.slice(-4).toUpperCase()}`;
+
 // Local date as YYYY-MM-DD. Only call from effects / handlers,
 // never during render (Next.js blocks `new Date()` during prerender).
 const todayStr = () => {
@@ -121,7 +122,7 @@ const todayStr = () => {
 const newItem = (): JobItemData => ({
   jobCode: "",
   jobNameId: "",
-  lpoNumber: "",
+  winNumber: "",
   remark: "",
   amount: "",
   isVatApplicable: true,
@@ -132,9 +133,10 @@ const newItem = (): JobItemData => ({
 // so useFieldArray never calls crypto.randomUUID() during prerender)
 const INITIAL_VALUES: JobFormData = {
   date: "",
-  locationId: "",
   customerId: "",
+  locationId: "",
   bookSerialNo: "",
+  lpoNumber: "",
   items: [],
   hardCopyImageUrls: [],
 };
@@ -149,30 +151,21 @@ const getEmpty = (): JobFormData => ({
 // Saved job -> form values (called from an effect)
 const toFormValues = (j: JobForm): JobFormData => ({
   date: j.date ? String(j.date).slice(0, 10) : todayStr(),
-  locationId: j.locationId?._id ?? "",
   customerId: j.customerId?._id ?? "",
+  locationId: j.locationId?._id ?? "",
   bookSerialNo: j.bookSerialNo ?? "",
+  lpoNumber:
+    j.lpoNumber ?? j.items?.find((it) => it.lpoNumber)?.lpoNumber ?? "",
   items: j.items?.length
-    ? j.items.map((it) => {
-        const isVat =
-          it.isVatApplicable === false || it.vatPercentage === 0
-            ? false
-            : true;
-        const vatPct = isVat
-          ? typeof it.vatPercentage === "number" && it.vatPercentage > 0
-            ? it.vatPercentage
-            : DEFAULT_VAT
-          : 0;
-        return {
-          jobCode: it.jobCode ?? "",
-          jobNameId: it.jobNameId?._id ?? "",
-          lpoNumber: it.lpoNumber ?? "",
-          remark: it.remark ?? "",
-          amount: typeof it.amount === "number" ? it.amount : "",
-          isVatApplicable: isVat,
-          vatPercentage: vatPct,
-        };
-      })
+    ? j.items.map((it) => ({
+        jobCode: it.jobCode ?? "",
+        jobNameId: it.jobNameId?._id ?? "",
+        winNumber: it.winNumber ?? "",
+        remark: it.remark ?? "",
+        amount: typeof it.amount === "number" ? it.amount : "",
+        isVatApplicable: true,
+        vatPercentage: DEFAULT_VAT,
+      }))
     : [newItem()],
   hardCopyImageUrls: j.hardCopyImageUrls ?? [],
 });
@@ -194,7 +187,10 @@ const sourceLabels = (j: JobForm): [string, string][] => {
     out.push([j.customerId._id, j.customerId.name || j.customerNameSnapshot]);
   }
   if (j.locationId?._id) {
-    out.push([j.locationId._id, j.locationId.name || j.locationNameSnapshot]);
+    out.push([
+      j.locationId._id,
+      j.locationId.name || j.locationNameSnapshot || "",
+    ]);
   }
   (j.items ?? []).forEach((it) => {
     if (it.jobNameId?._id) out.push([it.jobNameId._id, itemName(it)]);
@@ -212,8 +208,8 @@ function useDebounce<T>(value: T, delay = 400) {
 }
 
 const COLS =
-  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(112px,0.85fr)_minmax(105px,0.9fr)_36px]";
-const TABLE_MIN_W = "lg:min-w-[1100px]";
+  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(76px,0.6fr)_minmax(105px,0.9fr)_36px]";
+const TABLE_MIN_W = "lg:min-w-[1060px]";
 const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
 // On mobile/tablet (< lg) items stack as cards with visible labels;
 // on lg+ they align as table rows with sr-only labels.
@@ -225,19 +221,14 @@ const FIELD_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0";
 
 const HEADERS: { label: string; required?: boolean }[] = [
   { label: "#" },
-  { label: "Job Code", required: true },
+  { label: "Job Card No" },
   { label: "Job Name", required: true },
-  { label: "LPO Number", required: true },
-  { label: "Note" },
+  { label: "WIN Number" },
+  { label: "Remark" },
   { label: "Amount", required: true },
-  { label: "VAT", required: true },
+  { label: "VAT" },
   { label: "Total" },
   { label: "" },
-];
-
-const VAT_OPTIONS = [
-  { label: "5%", value: "5" },
-  { label: "Non VAT", value: "0" },
 ];
 
 interface AddJobFormDialogProps {
@@ -278,17 +269,6 @@ export function AddJobFormDialog({
   const [addJobNameRowIndex, setAddJobNameRowIndex] = useState<number | null>(
     null,
   );
-  const [numberSettingOpen, setNumberSettingOpen] = useState(false);
-
-  // ── Number settings (auto / manual serial number) ──
-  const { data: numberSettingsRes } = useQuery({
-    queryKey: ["numberSettings"],
-    queryFn: ListNumberSettingsApi,
-    enabled: open,
-    retry: false,
-  });
-  const numberSetting = numberSettingsRes?.data?.[0];
-  const isAutoSerial = !isEdit && numberSetting?.mode === "Auto";
 
   // ── Dropdown search state ──
   const [customerSearch, setCustomerSearch] = useState("");
@@ -326,6 +306,14 @@ export function AddJobFormDialog({
       (customersRes?.data ?? []).map((c) => ({ label: c.name, value: c._id })),
     [customersRes],
   );
+  const customerCodeOptions = useMemo(
+    () =>
+      (customersRes?.data ?? []).map((c) => ({
+        label: c.code?.trim() || fallbackCustomerCode(c._id),
+        value: c._id,
+      })),
+    [customersRes],
+  );
   const locationOptions = useMemo(
     () =>
       (locationsRes?.data ?? []).map((l) => ({ label: l.name, value: l._id })),
@@ -357,6 +345,9 @@ export function AddJobFormDialog({
 
   // ── Labels for selected ids (kept even when a search hides the option) ──
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [customerCodeLabels, setCustomerCodeLabels] = useState<
+    Record<string, string>
+  >({});
   const addLabels = useCallback((entries: [string, string][]) => {
     setLabels((prev) => {
       let changed = false;
@@ -370,6 +361,19 @@ export function AddJobFormDialog({
       return changed ? next : prev;
     });
   }, []);
+  const addCustomerCodeLabels = useCallback((entries: [string, string][]) => {
+    setCustomerCodeLabels((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, code] of entries) {
+        if (id && code && next[id] !== code) {
+          next[id] = code;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
 
   useEffect(() => {
     addLabels(
@@ -377,7 +381,17 @@ export function AddJobFormDialog({
         (o) => [o.value, o.label] as [string, string],
       ),
     );
-  }, [customerOptions, locationOptions, jobNameOptions, addLabels]);
+    addCustomerCodeLabels(
+      customerCodeOptions.map((o) => [o.value, o.label] as [string, string]),
+    );
+  }, [
+    customerOptions,
+    customerCodeOptions,
+    locationOptions,
+    jobNameOptions,
+    addLabels,
+    addCustomerCodeLabels,
+  ]);
 
   const sourceNames = useMemo(() => {
     const map: Record<string, string> = {};
@@ -385,6 +399,17 @@ export function AddJobFormDialog({
       sourceLabels(editSource).forEach(([id, name]) => {
         if (id && name) map[id] = name;
       });
+    }
+    return map;
+  }, [editSource]);
+
+  const sourceCustomerCodes = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (editSource?.customerId?._id) {
+      map[editSource.customerId._id] =
+        editSource.customerId.code?.trim() ||
+        editSource.customerCodeSnapshot?.trim() ||
+        fallbackCustomerCode(editSource.customerId._id);
     }
     return map;
   }, [editSource]);
@@ -400,13 +425,18 @@ export function AddJobFormDialog({
         "")
       : "";
 
+  const resolveCustomerCodeLabel = (id: string | undefined) =>
+    id
+      ? (customerCodeOptions.find((o) => o.value === id)?.label ??
+        sourceCustomerCodes[id] ??
+        customerCodeLabels[id] ??
+        fallbackCustomerCode(id))
+      : "";
+
   // ── Live totals ──
   const watchedItems = useWatch({ control: form.control, name: "items" }) ?? [];
   const rowFigures = watchedItems.map((it) =>
-    calcItem(
-      it?.amount,
-      it?.isVatApplicable === false ? 0 : it?.vatPercentage,
-    ),
+    calcItem(it?.amount, DEFAULT_VAT),
   );
   const totals = sumFigures(rowFigures);
 
@@ -462,25 +492,23 @@ export function AddJobFormDialog({
   const saving = isEdit ? EditPending : isPending;
 
   const handleSubmit = (data: JobFormData) => {
+    const locationId = data.locationId?.trim();
     const payload: AddJobFormPayload = {
       date: data.date,
-      locationId: data.locationId,
       customerId: data.customerId,
       bookSerialNo: data.bookSerialNo.trim(),
-      items: data.items.map((it) => {
-        const isVatApplicable =
-          it.isVatApplicable && Number(it.vatPercentage) > 0;
-        return {
-          jobCode: it.jobCode.trim(),
-          jobNameId: it.jobNameId,
-          lpoNumber: it.lpoNumber.trim(),
-          remark: (it.remark ?? "").trim(),
-          amount: Number(it.amount),
-          isVatApplicable,
-          vatPercentage: isVatApplicable ? Number(it.vatPercentage) : 0,
-        };
-      }),
+      lpoNumber: (data.lpoNumber ?? "").trim(),
+      ...(locationId ? { locationId } : {}),
       hardCopyImageUrls: data.hardCopyImageUrls,
+      items: data.items.map((it) => ({
+        jobCode: (it.jobCode ?? "").trim(),
+        winNumber: (it.winNumber ?? "").trim(),
+        jobNameId: it.jobNameId,
+        remark: (it.remark ?? "").trim(),
+        amount: Number(it.amount),
+        isVatApplicable: true,
+        vatPercentage: DEFAULT_VAT,
+      })),
     };
 
     if (isEdit) {
@@ -496,8 +524,7 @@ export function AddJobFormDialog({
       !value &&
       (addLocationOpen ||
         addCustomerOpen ||
-        addJobNameRowIndex !== null ||
-        numberSettingOpen)
+        addJobNameRowIndex !== null)
     ) {
       return;
     }
@@ -511,7 +538,6 @@ export function AddJobFormDialog({
       setAddLocationOpen(false);
       setAddCustomerOpen(false);
       setAddJobNameRowIndex(null);
-      setNumberSettingOpen(false);
     }
   }
 
@@ -539,29 +565,9 @@ export function AddJobFormDialog({
   // Add: start empty with today's date (effect => prerender-safe)
   useEffect(() => {
     if (!(open && !isEdit)) return;
-    const autoSerial =
-      numberSetting?.mode === "Auto"
-        ? `${numberSetting.prefix ?? ""}${
-            numberSetting.nextNumberRaw ?? numberSetting.nextNumber ?? ""
-          }`
-        : "";
-    form.reset({
-      ...getEmpty(),
-      bookSerialNo: autoSerial,
-    });
+    form.reset(getEmpty());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isEdit]);
-
-  // Fill bookSerialNo once /number-settings resolves (or updates) in Auto mode
-  useEffect(() => {
-    if (!open || isEdit || !numberSetting) return;
-    if (numberSetting.mode === "Auto") {
-      const serial = `${numberSetting.prefix ?? ""}${
-        numberSetting.nextNumberRaw ?? numberSetting.nextNumber ?? ""
-      }`;
-      form.setValue("bookSerialNo", serial);
-    }
-  }, [open, isEdit, numberSetting, form]);
 
   const waitingForData = isEdit && !jobForm && isFetching && !jobFormData;
 
@@ -628,7 +634,7 @@ export function AddJobFormDialog({
                   className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5"
                 >
                   <div className="flex min-w-0 flex-col gap-5">
-                    {/* Row 1: Date + Location */}
+                    {/* Row 1: Date + Customer Code */}
                     <div className={FIELD_GRID}>
                       <FormInput
                         type="date"
@@ -639,33 +645,31 @@ export function AddJobFormDialog({
                         required
                       />
                       <FormCombobox
-                        name="locationId"
-                        label="Location"
+                        name="customerId"
+                        label="Customer Code"
                         placeholder="Select Or Search"
-                        options={locationOptions}
-                        value={form.watch("locationId") ?? ""}
+                        options={customerCodeOptions}
+                        value={form.watch("customerId") ?? ""}
                         onChange={(v) =>
-                          form.setValue("locationId", v, {
+                          form.setValue("customerId", v, {
                             shouldValidate: true,
                           })
                         }
-                        setSearch={setLocationSearch}
+                        setSearch={setCustomerSearch}
                         required
                         onAdd={
-                          canCreateLocation
-                            ? () => setAddLocationOpen(true)
+                          canCreateCustomer
+                            ? () => setAddCustomerOpen(true)
                             : undefined
                         }
                         valueLabel={
-                          resolveLabel(
-                            form.watch("locationId"),
-                            locationOptions,
-                          ) || undefined
+                          resolveCustomerCodeLabel(form.watch("customerId")) ||
+                          undefined
                         }
                       />
                     </div>
 
-                    {/* Row 2: Customer + Book Serial No */}
+                    {/* Row 2: Customer Name + Location */}
                     <div className={FIELD_GRID}>
                       <FormCombobox
                         name="customerId"
@@ -692,50 +696,50 @@ export function AddJobFormDialog({
                           ) || undefined
                         }
                       />
-                      <FormField
-                        control={form.control}
+                      <FormCombobox
+                        name="locationId"
+                        label="Location"
+                        placeholder="Select Or Search"
+                        options={locationOptions}
+                        value={form.watch("locationId") ?? ""}
+                        onChange={(v) =>
+                          form.setValue("locationId", v, {
+                            shouldValidate: true,
+                          })
+                        }
+                        setSearch={setLocationSearch}
+                     
+                        onAdd={
+                          canCreateLocation
+                            ? () => setAddLocationOpen(true)
+                            : undefined
+                        }
+                        valueLabel={
+                          resolveLabel(
+                            form.watch("locationId"),
+                            locationOptions,
+                          ) || undefined
+                        }
+                      />
+                    </div>
+
+                    {/* Row 3: Book Serial No + LPO Number */}
+                    <div className={FIELD_GRID}>
+                      <FormInput
+                        type="text"
+                        label="Book Serial No"
                         name="bookSerialNo"
-                        render={({ field }) => (
-                          <FormItem className="flex min-h-[63px] w-full min-w-0 max-w-[508px] flex-col gap-[10px] space-y-0">
-                            <FormLabel className="flex gap-1 font-poppins text-[12px] font-medium leading-[100%] tracking-[0%] text-black">
-                              Book Serial No
-                              <span className="text-[12px] font-medium text-red-500">
-                                *
-                              </span>
-                            </FormLabel>
-                            <div className="flex w-full min-w-0 items-stretch gap-2">
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  type="text"
-                                  required
-                                  readOnly={isAutoSerial}
-                                  placeholder={
-                                    isAutoSerial
-                                      ? "Auto-generated"
-                                      : "Enter book serial number"
-                                  }
-                                  value={field.value ?? ""}
-                                  className={cn(
-                                    "min-w-0 flex-1",
-                                    isAutoSerial &&
-                                      "cursor-default bg-[#E6E6E6] text-[#333333]",
-                                  )}
-                                />
-                              </FormControl>
-                              <button
-                                type="button"
-                                aria-label="Configure serial number settings"
-                                title="Serial number settings"
-                                onClick={() => setNumberSettingOpen(true)}
-                                className="flex size-9 shrink-0 items-center justify-center rounded-md border border-input bg-background text-black transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                <Settings className="size-4" />
-                              </button>
-                            </div>
-                            <FormMessage className="text-[12px]" />
-                          </FormItem>
-                        )}
+                        placeholder="Enter book serial number"
+                        value={form.watch("bookSerialNo")}
+                        required
+                      />
+                      <FormInput
+                        type="text"
+                        label="LPO Number"
+                        name="lpoNumber"
+                        placeholder="LPO number"
+                   
+                        value={form.watch("lpoNumber")}
                       />
                     </div>
 
@@ -803,13 +807,13 @@ export function AddJobFormDialog({
                                 <div className="order-3 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormInput
                                     type="text"
-                                    label="Job Code"
+                                    label="Job Card No"
                                     name={`items.${index}.jobCode`}
-                                    placeholder="Job code"
+                                    placeholder="Job card no"
+                                  
                                     value={form.watch(
                                       `items.${index}.jobCode`,
                                     )}
-                                    required
                                   />
                                 </div>
 
@@ -846,23 +850,23 @@ export function AddJobFormDialog({
                                 <div className="order-5 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormInput
                                     type="text"
-                                    label="LPO Number"
-                                    name={`items.${index}.lpoNumber`}
-                                    placeholder="LPO number"
+                                    label="WIN Number"
+                                    name={`items.${index}.winNumber`}
+                                    placeholder="WIN number"
+                                  
                                     value={form.watch(
-                                      `items.${index}.lpoNumber`,
+                                      `items.${index}.winNumber`,
                                     )}
-                                    required
                                   />
                                 </div>
 
                                 <div className="order-6 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
                                   <FormInput
                                     type="text"
-                                    label="Note"
+                                    label="Remark"
                                     name={`items.${index}.remark`}
-                                    placeholder="Add a note"
-                                    optional
+                                    placeholder="Add a remark"
+                                    
                                     value={form.watch(`items.${index}.remark`)}
                                   />
                                 </div>
@@ -879,70 +883,14 @@ export function AddJobFormDialog({
                                 </div>
 
                                 <div className="order-8 col-span-1 min-w-0 lg:order-none">
-                                  {(() => {
-                                    const isVat =
-                                      watchedItems[index]?.isVatApplicable;
-                                    const vatPct =
-                                      watchedItems[index]?.vatPercentage;
-                                    const selectVal =
-                                      isVat === false || vatPct === 0
-                                        ? "0"
-                                        : String(vatPct ?? DEFAULT_VAT);
-                                    const vatOptions =
-                                      selectVal !== "0" && selectVal !== "5"
-                                        ? [
-                                            ...VAT_OPTIONS,
-                                            {
-                                              label: `${selectVal}%`,
-                                              value: selectVal,
-                                            },
-                                          ]
-                                        : VAT_OPTIONS;
-
-                                    return (
-                                      <FormCombobox
-                                        name={`items.${index}.vatPercentage`}
-                                        label="VAT"
-                                        placeholder="Select VAT"
-                                        options={vatOptions}
-                                        value={selectVal}
-                                        valueLabel={
-                                          selectVal === "0"
-                                            ? "Non VAT"
-                                            : `${selectVal}%`
-                                        }
-                                        searchable={false}
-                                        required
-                                        onChange={(val) => {
-                                          if (val === "0") {
-                                            form.setValue(
-                                              `items.${index}.isVatApplicable`,
-                                              false,
-                                              { shouldValidate: true },
-                                            );
-                                            form.setValue(
-                                              `items.${index}.vatPercentage`,
-                                              0,
-                                              { shouldValidate: true },
-                                            );
-                                          } else {
-                                            const pct =
-                                              Number(val) || DEFAULT_VAT;
-                                            form.setValue(
-                                              `items.${index}.isVatApplicable`,
-                                              true,
-                                              { shouldValidate: true },
-                                            );
-                                            form.setValue(
-                                              `items.${index}.vatPercentage`,
-                                              pct,
-                                              { shouldValidate: true },
-                                            );
-                                          }
-                                        }}
-                                      />
-                                    );
-                                  })()}
+                                  <FormInput
+                                    type="text"
+                                    label="VAT"
+                                    name={`items.${index}.vatPercentage`}
+                                    value={`${DEFAULT_VAT}%`}
+                                    readOnly
+                                    className="cursor-default bg-[#E6E6E6] text-center text-[#333333]"
+                                  />
                                 </div>
 
                                 {/* Total (read only) + VAT under it */}
@@ -1088,6 +1036,9 @@ export function AddJobFormDialog({
         onOpenChange={setAddCustomerOpen}
         onCreated={(created) => {
           addLabels([[created._id, created.name]]);
+          if (created.code) {
+            addCustomerCodeLabels([[created._id, created.code]]);
+          }
           form.setValue("customerId", created._id, { shouldValidate: true });
         }}
       />
@@ -1105,21 +1056,6 @@ export function AddJobFormDialog({
             created._id,
             { shouldValidate: true },
           );
-        }}
-      />
-      <NumberSettingModal
-        open={numberSettingOpen}
-        onClose={() => setNumberSettingOpen(false)}
-        settingId={numberSetting?._id}
-        onSaveSuccess={({ mode, serialNumber }) => {
-          if (isEdit) return;
-          if (mode === "Auto") {
-            form.setValue("bookSerialNo", serialNumber, {
-              shouldValidate: true,
-            });
-          } else {
-            form.setValue("bookSerialNo", "", { shouldValidate: false });
-          }
         }}
       />
     </>

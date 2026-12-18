@@ -198,7 +198,7 @@ function ListCustomer() {
                     <div className="flex min-w-0 flex-col gap-[5px]">
                       <div className="flex flex-wrap items-center gap-[6px]">
                         <span className="inline-flex h-[13px] w-fit items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
-                          {customerCode(c._id)}
+                          {c.code || customerCode(c._id)}
                         </span>
                         <span
                           className={`inline-flex rounded-full border px-2 py-[1px] text-[10px] font-medium leading-none ${

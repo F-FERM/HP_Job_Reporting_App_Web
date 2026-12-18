@@ -17,6 +17,7 @@ export interface Customer {
   _id: string;
   isDeleted: boolean;
   createdBy: string;
+  code?: string;
   name: string;
   phone: string;
   remark: string;
