@@ -10,6 +10,74 @@ const ACCEPT = "image/jpeg,.jpg,.jpeg";
 const isJpeg = (f: File) =>
   /^image\/jpe?g$/i.test(f.type) || /\.jpe?g$/i.test(f.name);
 
+const compressImageIfNeeded = async (
+  file: File,
+  maxDimension = 2048,
+  quality = 0.85,
+): Promise<File> => {
+  if (!isJpeg(file)) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let width = img.width;
+      let height = img.height;
+
+      if (
+        width <= maxDimension &&
+        height <= maxDimension &&
+        file.size <= 2 * 1024 * 1024
+      ) {
+        resolve(file);
+        return;
+      }
+
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (blob && blob.size < file.size) {
+            const compressedFile = new File([blob], file.name, {
+              type: "image/jpeg",
+              lastModified: Date.now(),
+            });
+            resolve(compressedFile);
+          } else {
+            resolve(file);
+          }
+        },
+        "image/jpeg",
+        quality,
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+};
+
 interface FormImageUploadProps {
   name: string;
   label: string;
@@ -24,7 +92,7 @@ export default function FormImageUpload({
   label,
   required,
   maxFiles = 5,
-  maxSizeMB = 5,
+  maxSizeMB = 25,
   onUploadingChange,
 }: FormImageUploadProps) {
   const { control } = useFormContext();
@@ -78,7 +146,11 @@ export default function FormImageUpload({
     setUploadingCount(inFlight.current);
 
     try {
-      const res = await fileUpload(valid);
+      const filesToUpload = await Promise.all(
+        valid.map((f) => compressImageIfNeeded(f)),
+      );
+
+      const res = await fileUpload(filesToUpload);
 
       const next = [...valueRef.current, ...(res?.urls ?? [])];
 
