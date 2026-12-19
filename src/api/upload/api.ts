@@ -19,6 +19,7 @@ export const fileUpload = async (
     headers: {
       "Content-Type": "multipart/form-data",
     },
+    timeout: 60000, // Extend timeout to 60 seconds (60000 ms) for image / file uploads
   });
 
   return response.data;
