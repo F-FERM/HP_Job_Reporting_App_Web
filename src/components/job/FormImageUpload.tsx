@@ -1,6 +1,5 @@
 "use client";
 
-
 import { fileUpload } from "@/src/api/upload/api";
 import { Camera, ImagePlus, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -80,14 +79,28 @@ export default function FormImageUpload({
 
     try {
       const res = await fileUpload(valid);
+
       const next = [...valueRef.current, ...(res?.urls ?? [])];
+
       valueRef.current = next;
       field.onChange(next);
     } catch (e: any) {
-      setErrors((prev) => [
-        ...prev,
-        e?.response?.data?.message ?? "Upload failed. Please try again.",
-      ]);
+      const responseData = e?.response?.data;
+
+      let errorMessage = "Upload failed. Please try again.";
+
+      if (e?.code === "ECONNABORTED" || e?.message?.includes("timeout")) {
+        errorMessage =
+          "Upload timed out. Please check your network connection and try again.";
+      } else if (typeof responseData?.message === "string") {
+        errorMessage = responseData.message;
+      } else if (Array.isArray(responseData?.message)) {
+        errorMessage = responseData.message.join(", ");
+      } else if (typeof e?.message === "string" && e.message) {
+        errorMessage = e.message;
+      }
+
+      setErrors((prev) => [...prev, errorMessage]);
     } finally {
       inFlight.current -= valid.length;
       setUploadingCount(inFlight.current);
