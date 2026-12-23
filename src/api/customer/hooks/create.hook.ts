@@ -13,12 +13,14 @@ export interface CreatedOption {
   _id: string;
   name: string;
   code?: string;
+  amount?: number;
 }
 
 export const extractCreated = (
   data: unknown,
   fallbackName: string,
   fallbackCode?: string,
+  fallbackAmount?: number,
 ): CreatedOption | null => {
   const record =
     data && typeof data === "object" && "data" in data && data.data && typeof data.data === "object"
@@ -38,7 +40,22 @@ export const extractCreated = (
       "code" in record && typeof record.code === "string" && record.code
         ? record.code
         : fallbackCode;
-    return { _id: record._id, name, ...(code ? { code } : {}) };
+    const rawAmount =
+      "amount" in record ? record.amount : fallbackAmount;
+    const parsedAmount =
+      typeof rawAmount === "number" && Number.isFinite(rawAmount)
+        ? rawAmount
+        : typeof rawAmount === "string" &&
+            rawAmount.trim() !== "" &&
+            Number.isFinite(Number(rawAmount))
+          ? Number(rawAmount)
+          : undefined;
+    return {
+      _id: record._id,
+      name,
+      ...(code ? { code } : {}),
+      ...(parsedAmount !== undefined ? { amount: parsedAmount } : {}),
+    };
   }
   return null;
 };

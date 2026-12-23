@@ -60,6 +60,14 @@ export const sumFigures = (rows: ItemFigures[]) =>
 export const itemName = (it: Item) =>
   it.jobNameSnapshot || it.jobNameId?.name || "";
 
+/** Format as "<jobCode> - <jobName>" when code exists, else whichever is present */
+export const itemDisplayOf = (it: Item) => {
+  const code = it.jobCode?.trim() || "";
+  const name = itemName(it).trim();
+  if (code && name) return `${code} - ${name}`;
+  return code || name;
+};
+
 export const jobCodesOf = (j: JobForm): string[] =>
   (j.items ?? [])
     .map((it) => it.jobCode)
