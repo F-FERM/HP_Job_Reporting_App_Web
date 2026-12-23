@@ -455,7 +455,7 @@ function ListJobForms() {
                               className="min-w-0 flex-1 truncate text-[12px] text-[#6B6B6B]"
                               title={itemName(it)}
                             >
-                              {itemName(it) || "-"}
+                             {itemName(it) || "-"}
                             </span>
                             <span className="shrink-0 text-[12px] font-medium text-black">
                               {formatAmount(savedItemFigures(it).total)}

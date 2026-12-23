@@ -9,6 +9,7 @@ import jobNameIcon from "../../../public/icons/JOB Name Managment.png";
 import { CalendarDays, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { formatAmount } from "@/src/utility/JobForm";
 import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
 import { ConfirmationDialog } from "../common/ConfirmationDialogue";
 import NoPermission from "../common/NoPermission";
@@ -27,6 +28,12 @@ const STATUS_STYLE = {
 };
 
 export const jobNameCode = (id: string) => `JOB-${id.slice(-4).toUpperCase()}`;
+
+const formatJobNameAmount = (amount?: number | string) => {
+  if (amount === undefined || amount === null || amount === "") return "-";
+  const num = Number(amount);
+  return Number.isFinite(num) ? formatAmount(num) : "-";
+};
 
 function ListJobNames() {
   const { canCreate, canRead, canUpdate, canDelete, isLoaded, hasAccess } =
@@ -177,7 +184,7 @@ function ListJobNames() {
                     <div className="flex min-w-0 flex-col gap-[5px]">
                       <div className="flex flex-wrap items-center gap-[6px]">
                         <span className="inline-flex h-[13px] w-fit items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
-                          {jobNameCode(j._id)}
+                          {j.code?.trim() || jobNameCode(j._id)}
                         </span>
                         <span
                           className={`inline-flex rounded-full border px-2 py-[1px] text-[10px] font-medium leading-none ${
@@ -238,15 +245,25 @@ function ListJobNames() {
                     )}
                   </div>
 
-                  {/* Footer */}
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#BDBDBD] pt-[6px]">
-                    <p className="text-[11px] uppercase leading-[1.3] text-[#848484]">
-                      Created On
-                    </p>
-                    <p className="flex items-center gap-1 text-[12px] font-medium text-black">
-                      <CalendarDays className="size-[13px] shrink-0 text-[#848484]" />
-                      {new Date(j.createdAt).toLocaleDateString("en-IN")}
-                    </p>
+                  {/* Amount & Footer */}
+                  <div className="mt-auto flex flex-col gap-[6px] border-t border-[#BDBDBD] pt-[6px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] uppercase leading-[1.3] text-[#848484]">
+                        Amount
+                      </p>
+                      <p className="text-[12px] font-medium text-black">
+                        {formatJobNameAmount(j.amount)}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#D5D5D5] pt-[6px]">
+                      <p className="text-[11px] uppercase leading-[1.3] text-[#848484]">
+                        Created On
+                      </p>
+                      <p className="flex items-center gap-1 text-[12px] font-medium text-black">
+                        <CalendarDays className="size-[13px] shrink-0 text-[#848484]" />
+                        {new Date(j.createdAt).toLocaleDateString("en-IN")}
+                      </p>
+                    </div>
                   </div>
                 </article>
               ))}
