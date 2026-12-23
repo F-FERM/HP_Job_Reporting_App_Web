@@ -110,6 +110,17 @@ export type JobItemData = JobFormData["items"][number];
 const fallbackCustomerCode = (id: string) =>
   `CUS-${id.slice(-4).toUpperCase()}`;
 
+const fallbackJobCode = (id: string) => `JOB-${id.slice(-4).toUpperCase()}`;
+
+const parseJobAmount = (raw: unknown): number | "" => {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const n = Number(raw);
+    if (Number.isFinite(n)) return n;
+  }
+  return "";
+};
+
 // Local date as YYYY-MM-DD. Only call from effects / handlers,
 // never during render (Next.js blocks `new Date()` during prerender).
 const todayStr = () => {
@@ -208,8 +219,8 @@ function useDebounce<T>(value: T, delay = 400) {
 }
 
 const COLS =
-  "lg:grid-cols-[24px_minmax(110px,1fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(76px,0.6fr)_minmax(105px,0.9fr)_36px]";
-const TABLE_MIN_W = "lg:min-w-[1060px]";
+  "lg:grid-cols-[24px_minmax(150px,1.15fr)_minmax(240px,1.6fr)_minmax(110px,1fr)_minmax(130px,1.1fr)_minmax(95px,0.8fr)_minmax(76px,0.6fr)_minmax(105px,0.9fr)_36px]";
+const TABLE_MIN_W = "lg:min-w-[1100px]";
 const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
 // On mobile/tablet (< lg) items stack as cards with visible labels;
 // on lg+ they align as table rows with sr-only labels.
@@ -221,7 +232,7 @@ const FIELD_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0";
 
 const HEADERS: { label: string; required?: boolean }[] = [
   { label: "#" },
-  { label: "Job Card No" },
+  { label: "Job Code", required: true },
   { label: "Job Name", required: true },
   { label: "WIN Number" },
   { label: "Remark" },
@@ -324,6 +335,21 @@ export function AddJobFormDialog({
       (jobNamesRes?.data ?? []).map((j) => ({ label: j.name, value: j._id })),
     [jobNamesRes],
   );
+  const jobCodeOptions = useMemo(
+    () =>
+      (jobNamesRes?.data ?? []).map((j) => ({
+        label: j.code?.trim() || fallbackJobCode(j._id),
+        value: j._id,
+      })),
+    [jobNamesRes],
+  );
+  const jobNameById = useMemo(() => {
+    const map: Record<string, { code?: string; amount?: number }> = {};
+    (jobNamesRes?.data ?? []).forEach((j) => {
+      map[j._id] = { code: j.code, amount: j.amount };
+    });
+    return map;
+  }, [jobNamesRes]);
 
   // ── Edit data ──
   const { data: jobFormData, isFetching } = useQuery({
@@ -348,6 +374,10 @@ export function AddJobFormDialog({
   const [customerCodeLabels, setCustomerCodeLabels] = useState<
     Record<string, string>
   >({});
+  const [jobCodeLabels, setJobCodeLabels] = useState<Record<string, string>>(
+    {},
+  );
+  const [jobAmounts, setJobAmounts] = useState<Record<string, number>>({});
   const addLabels = useCallback((entries: [string, string][]) => {
     setLabels((prev) => {
       let changed = false;
@@ -374,6 +404,32 @@ export function AddJobFormDialog({
       return changed ? next : prev;
     });
   }, []);
+  const addJobCodeLabels = useCallback((entries: [string, string][]) => {
+    setJobCodeLabels((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, code] of entries) {
+        if (id && code && next[id] !== code) {
+          next[id] = code;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+  const addJobAmounts = useCallback((entries: [string, number][]) => {
+    setJobAmounts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, amt] of entries) {
+        if (id && next[id] !== amt) {
+          next[id] = amt;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
 
   useEffect(() => {
     addLabels(
@@ -384,13 +440,26 @@ export function AddJobFormDialog({
     addCustomerCodeLabels(
       customerCodeOptions.map((o) => [o.value, o.label] as [string, string]),
     );
+    addJobCodeLabels(
+      jobCodeOptions.map((o) => [o.value, o.label] as [string, string]),
+    );
+    const amountEntries: [string, number][] = [];
+    (jobNamesRes?.data ?? []).forEach((j) => {
+      const parsed = parseJobAmount(j.amount);
+      if (parsed !== "") amountEntries.push([j._id, parsed]);
+    });
+    if (amountEntries.length) addJobAmounts(amountEntries);
   }, [
     customerOptions,
     customerCodeOptions,
     locationOptions,
     jobNameOptions,
+    jobCodeOptions,
+    jobNamesRes,
     addLabels,
     addCustomerCodeLabels,
+    addJobCodeLabels,
+    addJobAmounts,
   ]);
 
   const sourceNames = useMemo(() => {
@@ -414,6 +483,16 @@ export function AddJobFormDialog({
     return map;
   }, [editSource]);
 
+  const sourceJobCodes = useMemo(() => {
+    const map: Record<string, string> = {};
+    (editSource?.items ?? []).forEach((it) => {
+      if (it.jobNameId?._id && it.jobCode?.trim()) {
+        map[it.jobNameId._id] = it.jobCode.trim();
+      }
+    });
+    return map;
+  }, [editSource]);
+
   const resolveLabel = (
     id: string | undefined,
     opts: { label: string; value: string }[],
@@ -432,6 +511,40 @@ export function AddJobFormDialog({
         customerCodeLabels[id] ??
         fallbackCustomerCode(id))
       : "";
+
+  const resolveJobCodeLabel = (
+    id: string | undefined,
+    itemJobCode?: string,
+  ) =>
+    id
+      ? (jobCodeOptions.find((o) => o.value === id)?.label ??
+        jobCodeLabels[id] ??
+        sourceJobCodes[id] ??
+        itemJobCode?.trim() ??
+        fallbackJobCode(id))
+      : "";
+
+  const handleSelectJob = (index: number, selectedId: string) => {
+    form.setValue(`items.${index}.jobNameId`, selectedId, {
+      shouldValidate: true,
+    });
+    const meta = jobNameById[selectedId];
+    const code =
+      meta?.code?.trim() ||
+      jobCodeLabels[selectedId] ||
+      sourceJobCodes[selectedId] ||
+      fallbackJobCode(selectedId);
+    form.setValue(`items.${index}.jobCode`, code, {
+      shouldValidate: true,
+    });
+    const parsedAmount = parseJobAmount(meta?.amount ?? jobAmounts[selectedId]);
+    if (parsedAmount !== "" && parsedAmount > 0) {
+      form.setValue(`items.${index}.amount`, parsedAmount, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+    }
+  };
 
   // ── Live totals ──
   const watchedItems = useWatch({ control: form.control, name: "items" }) ?? [];
@@ -789,6 +902,9 @@ export function AddJobFormDialog({
                             const jobNameId = form.watch(
                               `items.${index}.jobNameId`,
                             );
+                            const itemJobCode = form.watch(
+                              `items.${index}.jobCode`,
+                            );
                             const canRemove = fields.length > 1;
 
                             return (
@@ -804,16 +920,23 @@ export function AddJobFormDialog({
                                   {index + 1}
                                 </span>
 
+                                {/* Job Code: synced with Job Name */}
                                 <div className="order-3 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
-                                  <FormInput
-                                    type="text"
-                                    label="Job Card No"
-                                    name={`items.${index}.jobCode`}
-                                    placeholder="Job card no"
-                                  
-                                    value={form.watch(
-                                      `items.${index}.jobCode`,
-                                    )}
+                                  <FormCombobox
+                                    name={`items.${index}.jobNameId`}
+                                    label="Job Code"
+                                    placeholder="Select Or Search"
+                                    options={jobCodeOptions}
+                                    value={jobNameId ?? ""}
+                                    onChange={(v) => handleSelectJob(index, v)}
+                                    setSearch={setJobNameSearch}
+                                    required
+                                    valueLabel={
+                                      resolveJobCodeLabel(
+                                        jobNameId,
+                                        itemJobCode,
+                                      ) || undefined
+                                    }
                                   />
                                 </div>
 
@@ -825,13 +948,7 @@ export function AddJobFormDialog({
                                     placeholder="Select Or Search"
                                     options={jobNameOptions}
                                     value={jobNameId ?? ""}
-                                    onChange={(v) =>
-                                      form.setValue(
-                                        `items.${index}.jobNameId`,
-                                        v,
-                                        { shouldValidate: true },
-                                      )
-                                    }
+                                    onChange={(v) => handleSelectJob(index, v)}
                                     setSearch={setJobNameSearch}
                                     required
                                     onAdd={
@@ -1050,12 +1167,26 @@ export function AddJobFormDialog({
         }}
         onCreated={(created) => {
           if (addJobNameRowIndex === null) return;
+          const rowIndex = addJobNameRowIndex;
+          const code = created.code?.trim() || fallbackJobCode(created._id);
           addLabels([[created._id, created.name]]);
-          form.setValue(
-            `items.${addJobNameRowIndex}.jobNameId`,
-            created._id,
-            { shouldValidate: true },
-          );
+          addJobCodeLabels([[created._id, code]]);
+          form.setValue(`items.${rowIndex}.jobNameId`, created._id, {
+            shouldValidate: true,
+          });
+          form.setValue(`items.${rowIndex}.jobCode`, code, {
+            shouldValidate: true,
+          });
+          const parsedAmount = parseJobAmount(created.amount);
+          if (parsedAmount !== "") {
+            addJobAmounts([[created._id, parsedAmount]]);
+            if (parsedAmount > 0) {
+              form.setValue(`items.${rowIndex}.amount`, parsedAmount, {
+                shouldValidate: true,
+                shouldDirty: true,
+              });
+            }
+          }
         }}
       />
     </>

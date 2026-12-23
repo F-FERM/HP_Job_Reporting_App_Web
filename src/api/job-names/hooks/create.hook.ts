@@ -29,7 +29,12 @@ export const useAddJobNames = ({
     onSuccess: (data: unknown, variables) => {
       toast.success("Job Name created successfully");
       queryClient.invalidateQueries({ queryKey: ["jobnameList"] });
-      const created = extractCreated(data, variables.name);
+      const created = extractCreated(
+        data,
+        variables.name,
+        variables.code,
+        variables.amount,
+      );
       if (created) onCreated?.(created);
       form.reset();
       onOpenChange(false);

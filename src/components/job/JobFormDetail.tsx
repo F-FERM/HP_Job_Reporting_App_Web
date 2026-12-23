@@ -22,7 +22,7 @@ import ErrorHandling from "../Error/ErrorHandling";
 import {
   customerDisplayOf,
   formatAmount,
-  itemName,
+  itemDisplayOf,
   savedItemFigures,
   sumFigures,
 } from "../../utility/JobForm";
@@ -206,7 +206,7 @@ function ItemsSection({ job }: { job: JobForm }) {
                 <span className="max-w-full break-words text-[13px] font-semibold text-black">
                   {it.jobCode || "-"}
                 </span>
-                {itemName(it) && <Chip>{itemName(it)}</Chip>}
+                {itemDisplayOf(it) && <Chip>{itemDisplayOf(it)}</Chip>}
               </div>
               <div className="flex shrink-0 flex-col items-end">
                 <span className="text-[10px] uppercase text-[#848484]">Total</span>
@@ -273,7 +273,7 @@ function ItemsSection({ job }: { job: JobForm }) {
                   {it.jobCode || "-"}
                 </td>
                 <td className="px-3 py-2">
-                  {itemName(it) ? <Chip>{itemName(it)}</Chip> : "-"}
+                  {itemDisplayOf(it) ? <Chip>{itemDisplayOf(it)}</Chip> : "-"}
                 </td>
                 <td className="px-3 py-2 text-black">
                   {it.winNumber || it.lpoNumber || "-"}

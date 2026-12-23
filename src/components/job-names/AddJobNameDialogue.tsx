@@ -26,17 +26,51 @@ import FormInput from "../form/FormInput";
 import { LoadingButton } from "../ui/LoadinButton";
 
 const formSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .max(50, "Code must be at most 50 characters")
+    .optional(),
   name: z
     .string()
     .trim()
     .min(1, "Job name is required")
     .min(2, "Name must be at least 2 characters")
     .max(100, "Name must be at most 100 characters"),
+  amount: z
+    .union([z.number(), z.literal("")])
+    .optional()
+    .superRefine((v, ctx) => {
+      if (v === "" || v === undefined) return;
+      if (Number.isNaN(v) || v < 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter a valid non-negative amount",
+        });
+      }
+    }),
 });
 
 export type JobNameFormData = z.infer<typeof formSchema>;
 
-const EMPTY: JobNameFormData = { name: "" };
+const EMPTY: JobNameFormData = { code: "", name: "", amount: "" };
+
+const toFormValues = (source: Partial<JobNames>): JobNameFormData => {
+  const rawAmount = source.amount;
+  const parsedAmount =
+    typeof rawAmount === "number" && Number.isFinite(rawAmount)
+      ? rawAmount
+      : typeof rawAmount === "string" &&
+          rawAmount !== "" &&
+          Number.isFinite(Number(rawAmount))
+        ? Number(rawAmount)
+        : "";
+  return {
+    code: source.code ?? "",
+    name: source.name ?? "",
+    amount: parsedAmount,
+  };
+};
 
 interface AddJobNameDialogProps {
   open: boolean;
@@ -79,7 +113,16 @@ export function AddJobNameDialog({
   const saving = isEdit ? EditPending : isPending;
 
   const handleSubmit = (data: JobNameFormData) => {
-    const payload: AddJobNamesPayload = { name: data.name.trim() };
+    const code = (data.code ?? "").trim();
+    const hasAmount =
+      data.amount !== "" &&
+      data.amount !== undefined &&
+      !Number.isNaN(Number(data.amount));
+    const payload: AddJobNamesPayload = {
+      name: data.name.trim(),
+      ...(code ? { code } : {}),
+      ...(hasAmount ? { amount: Number(data.amount) } : {}),
+    };
 
     if (isEdit) {
       EditJobName({ id: String(jobNameId), value: payload });
@@ -97,9 +140,9 @@ export function AddJobNameDialog({
   // Edit: fill instantly from the list item, then refresh from the API
   useEffect(() => {
     if (!(open && isEdit)) return;
-    const fetched = (jobNameData as any)?.data ?? jobNameData;
-    const source = fetched?._id ? fetched : jobName;
-    if (source?._id) form.reset({ name: source.name ?? "" });
+    const fetched = (jobNameData as { data?: JobNames } | undefined)?.data ?? jobNameData;
+    const source = fetched && "_id" in fetched && fetched._id ? fetched : jobName;
+    if (source?._id) form.reset(toFormValues(source));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isEdit, jobNameData, jobName]);
 
@@ -129,10 +172,12 @@ export function AddJobNameDialog({
 
         {waitingForData ? (
           <div className="mt-4 flex flex-col gap-4" aria-busy="true">
-            <div className="flex flex-col gap-[10px]">
-              <div className="h-3 w-28 animate-pulse rounded bg-[#D9D9D9]" />
-              <div className="h-9 w-full animate-pulse rounded-md bg-[#D9D9D9]" />
-            </div>
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex flex-col gap-[10px]">
+                <div className="h-3 w-28 animate-pulse rounded bg-[#D9D9D9]" />
+                <div className="h-9 w-full animate-pulse rounded-md bg-[#D9D9D9]" />
+              </div>
+            ))}
           </div>
         ) : (
           <Form {...form}>
@@ -143,11 +188,30 @@ export function AddJobNameDialog({
             >
               <FormInput
                 type="text"
+                label="Code"
+                name="code"
+                placeholder="Enter code"
+                optional
+                value={form.watch("code")}
+              />
+
+              <FormInput
+                type="text"
                 label="Job Name"
                 name="name"
                 placeholder="Enter job name"
                 value={form.watch("name")}
                 required
+              />
+
+              <FormInput
+                type="number"
+                label="Amount"
+                name="amount"
+                placeholder="0.00"
+                min={0}
+                optional
+                value={form.watch("amount")}
               />
 
               <DialogFooter className="mt-2">
