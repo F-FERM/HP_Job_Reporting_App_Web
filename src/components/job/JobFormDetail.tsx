@@ -197,14 +197,14 @@ function ItemsSection({ job }: { job: JobForm }) {
       <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:hidden">
         {rows.map(({ it, fig }, i) => (
           <li
-            key={`${it.jobCode}-${i}`}
+            key={`${it.jobCardNumber ?? it.jobCode ?? "item"}-${i}`}
             className="min-w-0 rounded-[10px] border border-[#A8A8A8] bg-white p-3"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 flex-col items-start gap-[6px]">
                 <span className="text-[10px] text-[#848484]">Item {i + 1}</span>
                 <span className="max-w-full break-words text-[13px] font-semibold text-black">
-                  {it.jobCode || "-"}
+                  {it.jobCardNumber || it.jobCode || "-"}
                 </span>
                 {itemDisplayOf(it) && <Chip>{itemDisplayOf(it)}</Chip>}
               </div>
@@ -218,6 +218,14 @@ function ItemsSection({ job }: { job: JobForm }) {
 
             <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#E0E0E0] pt-2 text-[12px]">
               <div className="min-w-0">
+                <dt className="text-[10px] uppercase text-[#848484]">
+                  Job Card No.
+                </dt>
+                <dd className="break-words text-black">
+                  {it.jobCardNumber || "-"}
+                </dd>
+              </div>
+              <div className="min-w-0">
                 <dt className="text-[10px] uppercase text-[#848484]">WIN No.</dt>
                 <dd className="break-words text-black">
                   {it.winNumber || it.lpoNumber || "-"}
@@ -229,7 +237,7 @@ function ItemsSection({ job }: { job: JobForm }) {
                   {formatAmount(fig.amount)}
                 </dd>
               </div>
-              <div className="col-span-2 min-w-0">
+              <div className="min-w-0">
                 <dt className="text-[10px] uppercase text-[#848484]">VAT</dt>
                 <dd className="text-black">
                   {formatAmount(fig.vatAmount)}{" "}
@@ -253,7 +261,7 @@ function ItemsSection({ job }: { job: JobForm }) {
           <thead className="bg-[#F5F5F5] text-[10px] uppercase tracking-wide text-[#848484]">
             <tr>
               <th className="px-3 py-2 font-semibold">#</th>
-              <th className="px-3 py-2 font-semibold">Job Code</th>
+              <th className="px-3 py-2 font-semibold">Job Card No.</th>
               <th className="px-3 py-2 font-semibold">Job Name</th>
               <th className="px-3 py-2 font-semibold">WIN No.</th>
               <th className="px-3 py-2 font-semibold">Remark</th>
@@ -265,12 +273,12 @@ function ItemsSection({ job }: { job: JobForm }) {
           <tbody>
             {rows.map(({ it, fig }, i) => (
               <tr
-                key={`${it.jobCode}-${i}`}
+                key={`${it.jobCardNumber ?? it.jobCode ?? "item"}-${i}`}
                 className="border-t border-[#E0E0E0] align-top"
               >
                 <td className="px-3 py-2 text-[#848484]">{i + 1}</td>
                 <td className="px-3 py-2 font-medium text-black">
-                  {it.jobCode || "-"}
+                  {it.jobCardNumber || it.jobCode || "-"}
                 </td>
                 <td className="px-3 py-2">
                   {itemDisplayOf(it) ? <Chip>{itemDisplayOf(it)}</Chip> : "-"}
@@ -396,9 +404,13 @@ export default function JobFormDetail() {
 
   const customerDisplay = job ? customerDisplayOf(job) : "";
   const locationName = job?.locationNameSnapshot || job?.locationId?.name;
-  const codes = (job?.items ?? []).map((it) => it.jobCode).filter(Boolean);
+  const cardNos = (job?.items ?? [])
+    .map((it) => it.jobCardNumber || it.jobCode)
+    .filter((v): v is string => Boolean(v));
   const headerCode =
-    codes.length > 1 ? `${codes[0]} +${codes.length - 1}` : codes[0] ?? "";
+    cardNos.length > 1
+      ? `${cardNos[0]} +${cardNos.length - 1}`
+      : cardNos[0] ?? "";
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-3 font-poppins lg:px-2">
