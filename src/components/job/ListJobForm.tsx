@@ -436,41 +436,45 @@ function ListJobForms() {
                       </div>
                     </div>
 
-                    {/* Items preview: code + job name + total */}
+                    {/* Items preview: card no / code + job name + total */}
                     {items.length > 0 && (
                       <ul className="flex flex-col gap-[6px]">
-                        {visibleItems.map((it, idx) => (
-                          <li
-                            key={`${it.jobCode ?? it.winNumber ?? "item"}-${idx}`}
-                            className="flex min-w-0 items-center gap-2"
-                          >
-                            {(it.jobCode || it.winNumber) && (
-                              <span className="inline-flex h-[18px] max-w-[45%] shrink-0 items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
-                                <span className="truncate">
-                                  {it.jobCode || it.winNumber}
-                                </span>
-                              </span>
-                            )}
-                            <span
-                              className="min-w-0 flex-1 truncate text-[12px] text-[#6B6B6B]"
-                              title={itemName(it)}
+                        {visibleItems.map((it, idx) => {
+                          const itemCode =
+                            it.jobCardNumber || it.jobCode || it.winNumber;
+                          return (
+                            <li
+                              key={`${itemCode ?? "item"}-${idx}`}
+                              className="flex min-w-0 items-center gap-2"
                             >
-                             {itemName(it) || "-"}
-                            </span>
-                            <span className="shrink-0 text-[12px] font-medium text-black">
-                              {formatAmount(savedItemFigures(it).total)}
-                            </span>
-                          </li>
-                        ))}
+                              {itemCode && (
+                                <span className="inline-flex h-[18px] max-w-[45%] shrink-0 items-center rounded-full border border-[#ACACAC] bg-[#BFBFBF40] px-2 text-[10px] leading-none text-[#585858]">
+                                  <span className="truncate">{itemCode}</span>
+                                </span>
+                              )}
+                              <span
+                                className="min-w-0 flex-1 truncate text-[12px] text-[#6B6B6B]"
+                                title={itemName(it)}
+                              >
+                                {itemName(it) || "-"}
+                              </span>
+                              <span className="shrink-0 text-[12px] font-medium text-black">
+                                {formatAmount(savedItemFigures(it).total)}
+                              </span>
+                            </li>
+                          );
+                        })}
                         {hiddenCount > 0 && (
                           <li
                             className="text-[11px] text-[#848484]"
                             title={items
                               .slice(MAX_VISIBLE_ITEMS)
-                              .map((it) => it.jobCode)
+                              .map((it) => it.jobCardNumber || it.jobCode)
+                              .filter(Boolean)
                               .join(", ")}
                           >
-                            +{hiddenCount} more {hiddenCount === 1 ? "item" : "items"}
+                            +{hiddenCount} more{" "}
+                            {hiddenCount === 1 ? "item" : "items"}
                           </li>
                         )}
                       </ul>
