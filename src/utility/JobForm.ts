@@ -60,13 +60,18 @@ export const sumFigures = (rows: ItemFigures[]) =>
 export const itemName = (it: Item) =>
   it.jobNameSnapshot || it.jobNameId?.name || "";
 
-/** Format as "<jobCode> - <jobName>" when code exists, else whichever is present */
+/** Format as "<jobCardNumber> - <jobName>" (or "<jobCode> - <jobName>") when present */
 export const itemDisplayOf = (it: Item) => {
-  const code = it.jobCode?.trim() || "";
+  const code = it.jobCardNumber?.trim() || it.jobCode?.trim() || "";
   const name = itemName(it).trim();
   if (code && name) return `${code} - ${name}`;
   return code || name;
 };
+
+export const jobCardNumbersOf = (j: JobForm): string[] =>
+  (j.items ?? [])
+    .map((it) => it.jobCardNumber?.trim())
+    .filter((c): c is string => Boolean(c));
 
 export const jobCodesOf = (j: JobForm): string[] =>
   (j.items ?? [])
@@ -75,7 +80,11 @@ export const jobCodesOf = (j: JobForm): string[] =>
 
 /** Short label for toasts / aria labels */
 export const jobLabelOf = (j: JobForm) =>
-  jobCodesOf(j)[0] || j.customerNameSnapshot || j.customerId?.name || "Job";
+  jobCardNumbersOf(j)[0] ||
+  jobCodesOf(j)[0] ||
+  j.customerNameSnapshot ||
+  j.customerId?.name ||
+  "Job";
 
 export const customerCodeOf = (j: Pick<JobForm, "customerId" | "customerCodeSnapshot">) =>
   j.customerId?.code?.trim() || j.customerCodeSnapshot?.trim() || "";
