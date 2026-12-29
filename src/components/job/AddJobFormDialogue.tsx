@@ -74,6 +74,7 @@ const num = (requiredMsg: string, check: (n: number) => string | null) =>
   });
 
 const itemSchema = z.object({
+  jobCardNumber: optionalText("Job card number"),
   jobCode: optionalText("Job code"),
   jobNameId: z.string().min(1, "Job name is required"),
   winNumber: optionalText("WIN number"),
@@ -131,6 +132,7 @@ const todayStr = () => {
 };
 
 const newItem = (): JobItemData => ({
+  jobCardNumber: "",
   jobCode: "",
   jobNameId: "",
   winNumber: "",
@@ -169,6 +171,7 @@ const toFormValues = (j: JobForm): JobFormData => ({
     j.lpoNumber ?? j.items?.find((it) => it.lpoNumber)?.lpoNumber ?? "",
   items: j.items?.length
     ? j.items.map((it) => ({
+        jobCardNumber: it.jobCardNumber ?? "",
         jobCode: it.jobCode ?? "",
         jobNameId: it.jobNameId?._id ?? "",
         winNumber: it.winNumber ?? "",
@@ -232,7 +235,7 @@ const FIELD_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0";
 
 const HEADERS: { label: string; required?: boolean }[] = [
   { label: "#" },
-  { label: "Job Code", required: true },
+  { label: "Job Card No" },
   { label: "Job Name", required: true },
   { label: "WIN Number" },
   { label: "Remark" },
@@ -512,18 +515,6 @@ export function AddJobFormDialog({
         fallbackCustomerCode(id))
       : "";
 
-  const resolveJobCodeLabel = (
-    id: string | undefined,
-    itemJobCode?: string,
-  ) =>
-    id
-      ? (jobCodeOptions.find((o) => o.value === id)?.label ??
-        jobCodeLabels[id] ??
-        sourceJobCodes[id] ??
-        itemJobCode?.trim() ??
-        fallbackJobCode(id))
-      : "";
-
   const handleSelectJob = (index: number, selectedId: string) => {
     form.setValue(`items.${index}.jobNameId`, selectedId, {
       shouldValidate: true,
@@ -614,6 +605,7 @@ export function AddJobFormDialog({
       ...(locationId ? { locationId } : {}),
       hardCopyImageUrls: data.hardCopyImageUrls,
       items: data.items.map((it) => ({
+        jobCardNumber: (it.jobCardNumber ?? "").trim(),
         jobCode: (it.jobCode ?? "").trim(),
         winNumber: (it.winNumber ?? "").trim(),
         jobNameId: it.jobNameId,
@@ -902,9 +894,6 @@ export function AddJobFormDialog({
                             const jobNameId = form.watch(
                               `items.${index}.jobNameId`,
                             );
-                            const itemJobCode = form.watch(
-                              `items.${index}.jobCode`,
-                            );
                             const canRemove = fields.length > 1;
 
                             return (
@@ -920,23 +909,16 @@ export function AddJobFormDialog({
                                   {index + 1}
                                 </span>
 
-                                {/* Job Code: synced with Job Name */}
+                                {/* Job Card No */}
                                 <div className="order-3 col-span-2 min-w-0 sm:col-span-1 lg:order-none lg:col-span-1">
-                                  <FormCombobox
-                                    name={`items.${index}.jobNameId`}
-                                    label="Job Code"
-                                    placeholder="Select Or Search"
-                                    options={jobCodeOptions}
-                                    value={jobNameId ?? ""}
-                                    onChange={(v) => handleSelectJob(index, v)}
-                                    setSearch={setJobNameSearch}
-                                    required
-                                    valueLabel={
-                                      resolveJobCodeLabel(
-                                        jobNameId,
-                                        itemJobCode,
-                                      ) || undefined
-                                    }
+                                  <FormInput
+                                    type="text"
+                                    label="Job Card No"
+                                    name={`items.${index}.jobCardNumber`}
+                                    placeholder="Enter Job Card No"
+                                    value={form.watch(
+                                      `items.${index}.jobCardNumber`,
+                                    )}
                                   />
                                 </div>
 
