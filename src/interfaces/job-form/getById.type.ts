@@ -34,6 +34,7 @@ interface CustomerId {
 }
 
 interface Item {
+  jobCardNumber?: string;
   jobCode?: string;
   winNumber?: string;
   jobNameId: JobNameId;
