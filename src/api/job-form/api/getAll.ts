@@ -12,6 +12,7 @@ export interface JobFilterParams {
   customerId?: string;
   locationId?: string;
   userId?: string;
+  jobCardNumber?: string;
   jobCode?: string;
   lpoNumber?: string;
 }
@@ -30,6 +31,7 @@ export const buildJobQueryParams = (params: JobFilterParams): URLSearchParams =>
   if (params.customerId) query.append("customerId", params.customerId);
   if (params.locationId) query.append("locationId", params.locationId);
   if (params.userId) query.append("userId", params.userId);
+  if (params.jobCardNumber?.trim()) query.append("jobCardNumber", params.jobCardNumber.trim());
   if (params.jobCode?.trim()) query.append("jobCode", params.jobCode.trim());
   if (params.lpoNumber?.trim()) query.append("lpoNumber", params.lpoNumber.trim());
 
