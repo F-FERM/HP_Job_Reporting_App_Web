@@ -85,6 +85,7 @@ interface FormImageUploadProps {
   maxFiles?: number;
   maxSizeMB?: number;
   onUploadingChange?: (uploading: boolean) => void;
+  disabled?: boolean;
 }
 
 export default function FormImageUpload({
@@ -94,6 +95,7 @@ export default function FormImageUpload({
   maxFiles = 5,
   maxSizeMB = 25,
   onUploadingChange,
+  disabled = false,
 }: FormImageUploadProps) {
   const { control } = useFormContext();
   const { field, fieldState } = useController({ name, control });
@@ -115,7 +117,7 @@ export default function FormImageUpload({
     onUploadingChange?.(uploadingCount > 0);
   }, [uploadingCount, onUploadingChange]);
 
-  const full = urls.length + uploadingCount >= maxFiles;
+  const full = disabled || urls.length + uploadingCount >= maxFiles;
 
   const handleFiles = async (list: FileList | null) => {
     if (!list || list.length === 0) return;
@@ -264,15 +266,16 @@ export default function FormImageUpload({
                   className="size-full object-cover"
                 />
               </a>
-              {/* always visible (no hover on touch screens) */}
-              <button
-                type="button"
-                aria-label={`Remove image ${idx + 1}`}
-                onClick={() => removeAt(idx)}
-                className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white"
-              >
-                <X className="size-3.5" />
-              </button>
+              {!disabled && (
+                <button
+                  type="button"
+                  aria-label={`Remove image ${idx + 1}`}
+                  onClick={() => removeAt(idx)}
+                  className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
           ))}
 
