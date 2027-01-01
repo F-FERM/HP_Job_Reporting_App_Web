@@ -25,7 +25,7 @@ import { ListLocationApi } from "@/src/api/location/api/getAll";
 import { AddJobFormPayload } from "@/src/interfaces/job-form/create.type";
 import { JobForm } from "@/src/interfaces/job-form/getAll.type";
 
-import { MODULES, usePermissions } from "@/src/hooks/usePermissions";
+import { MODULES, useAuthSession, usePermissions } from "@/src/hooks/usePermissions";
 import { cn } from "@/src/lib/utils";
 import {
   calcItem,
@@ -227,6 +227,14 @@ const TABLE_MIN_W = "lg:min-w-[1100px]";
 const GRID_GAP = "gap-3 lg:gap-x-3 lg:gap-y-0";
 // On mobile/tablet (< lg) items stack as cards with visible labels;
 // on lg+ they align as table rows with sr-only labels.
+const SUPER_ADMIN_ROLES = new Set([
+  "admin",
+  "super_admin",
+  "super-admin",
+  "superadmin",
+  "super admin",
+]);
+
 const HIDE_ROW_LABELS = "lg:[&_label]:sr-only";
 
 // Grid children default to min-width:auto, which lets a long value or a
@@ -371,6 +379,27 @@ export function AddJobFormDialog({
     if (!isEdit) return null;
     return fetchedJobForm ?? jobForm ?? null;
   }, [isEdit, fetchedJobForm, jobForm]);
+
+  const session = useAuthSession();
+  const { isAdmin } = usePermissions(MODULES.JOB_ENTRY_FORM);
+  const isSuperAdmin =
+    isAdmin ||
+    session.roles.some(
+      (role) =>
+        typeof role === "string" &&
+        SUPER_ADMIN_ROLES.has(role.trim().toLowerCase()),
+    );
+
+  const isPast24Hours = useMemo(() => {
+    if (!isEdit || !editSource) return false;
+    const submitted = editSource.submittedAt || editSource.createdAt;
+    if (!submitted) return false;
+    const submittedMs = new Date(submitted).getTime();
+    if (Number.isNaN(submittedMs)) return false;
+    return Date.now() - submittedMs >= 24 * 60 * 60 * 1000;
+  }, [isEdit, editSource]);
+
+  const isLpoOnlyEdit = isEdit && isPast24Hours && !isSuperAdmin;
 
   // ── Labels for selected ids (kept even when a search hides the option) ──
   const [labels, setLabels] = useState<Record<string, string>>({});
@@ -617,7 +646,14 @@ export function AddJobFormDialog({
     };
 
     if (isEdit) {
-      EditJobForm({ id: String(jobFormId), value: payload });
+      if (isLpoOnlyEdit) {
+        EditJobForm({
+          id: String(jobFormId),
+          value: { lpoNumber: (data.lpoNumber ?? "").trim() },
+        });
+      } else {
+        EditJobForm({ id: String(jobFormId), value: payload });
+      }
     } else {
       AddJobForm(payload);
     }
@@ -739,6 +775,12 @@ export function AddJobFormDialog({
                   className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5"
                 >
                   <div className="flex min-w-0 flex-col gap-5">
+                    {isLpoOnlyEdit && (
+                      <div className="rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 font-poppins text-[12px] text-amber-800">
+                        This job entry was submitted more than 24 hours ago. Only the <strong>LPO Number</strong> field can be edited.
+                      </div>
+                    )}
+
                     {/* Row 1: Date + Customer Code */}
                     <div className={FIELD_GRID}>
                       <FormInput
@@ -748,6 +790,7 @@ export function AddJobFormDialog({
                         placeholder="Select date"
                         value={form.watch("date")}
                         required
+                        disabled={isLpoOnlyEdit}
                       />
                       <FormCombobox
                         name="customerId"
@@ -762,8 +805,9 @@ export function AddJobFormDialog({
                         }
                         setSearch={setCustomerSearch}
                         required
+                        disabled={isLpoOnlyEdit}
                         onAdd={
-                          canCreateCustomer
+                          !isLpoOnlyEdit && canCreateCustomer
                             ? () => setAddCustomerOpen(true)
                             : undefined
                         }
@@ -789,8 +833,9 @@ export function AddJobFormDialog({
                         }
                         setSearch={setCustomerSearch}
                         required
+                        disabled={isLpoOnlyEdit}
                         onAdd={
-                          canCreateCustomer
+                          !isLpoOnlyEdit && canCreateCustomer
                             ? () => setAddCustomerOpen(true)
                             : undefined
                         }
@@ -813,9 +858,9 @@ export function AddJobFormDialog({
                           })
                         }
                         setSearch={setLocationSearch}
-                     
+                        disabled={isLpoOnlyEdit}
                         onAdd={
-                          canCreateLocation
+                          !isLpoOnlyEdit && canCreateLocation
                             ? () => setAddLocationOpen(true)
                             : undefined
                         }
@@ -837,13 +882,13 @@ export function AddJobFormDialog({
                         placeholder="Enter book serial number"
                         value={form.watch("bookSerialNo")}
                         required
+                        disabled={isLpoOnlyEdit}
                       />
                       <FormInput
                         type="text"
                         label="LPO Number"
                         name="lpoNumber"
                         placeholder="LPO number"
-                   
                         value={form.watch("lpoNumber")}
                       />
                     </div>
@@ -916,6 +961,7 @@ export function AddJobFormDialog({
                                     label="Job Card No"
                                     name={`items.${index}.jobCardNumber`}
                                     placeholder="Enter Job Card No"
+                                    disabled={isLpoOnlyEdit}
                                     value={form.watch(
                                       `items.${index}.jobCardNumber`,
                                     )}
@@ -933,8 +979,9 @@ export function AddJobFormDialog({
                                     onChange={(v) => handleSelectJob(index, v)}
                                     setSearch={setJobNameSearch}
                                     required
+                                    disabled={isLpoOnlyEdit}
                                     onAdd={
-                                      canCreateJobName
+                                      !isLpoOnlyEdit && canCreateJobName
                                         ? () => setAddJobNameRowIndex(index)
                                         : undefined
                                     }
@@ -952,7 +999,7 @@ export function AddJobFormDialog({
                                     label="WIN Number"
                                     name={`items.${index}.winNumber`}
                                     placeholder="WIN number"
-                                  
+                                    disabled={isLpoOnlyEdit}
                                     value={form.watch(
                                       `items.${index}.winNumber`,
                                     )}
@@ -965,7 +1012,7 @@ export function AddJobFormDialog({
                                     label="Remark"
                                     name={`items.${index}.remark`}
                                     placeholder="Add a remark"
-                                    
+                                    disabled={isLpoOnlyEdit}
                                     value={form.watch(`items.${index}.remark`)}
                                   />
                                 </div>
@@ -976,6 +1023,7 @@ export function AddJobFormDialog({
                                     label="Amount"
                                     name={`items.${index}.amount`}
                                     placeholder="0.00"
+                                    disabled={isLpoOnlyEdit}
                                     value={form.watch(`items.${index}.amount`)}
                                     required
                                   />
@@ -1020,7 +1068,7 @@ export function AddJobFormDialog({
                                   <button
                                     type="button"
                                     onClick={() => remove(index)}
-                                    disabled={!canRemove}
+                                    disabled={isLpoOnlyEdit || !canRemove}
                                     aria-label={`Remove item ${index + 1}`}
                                     title="Remove item"
                                     className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-red-200 bg-white text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1045,7 +1093,7 @@ export function AddJobFormDialog({
                         <button
                           type="button"
                           onClick={addItem}
-                          disabled={fields.length >= MAX_ITEMS}
+                          disabled={isLpoOnlyEdit || fields.length >= MAX_ITEMS}
                           className="flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-black px-4 text-[12px] font-medium text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:text-[13px]"
                         >
                           <Plus className="size-4" />
@@ -1087,6 +1135,7 @@ export function AddJobFormDialog({
                         maxFiles={MAX_IMAGES}
                         maxSizeMB={MAX_IMAGE_MB}
                         onUploadingChange={setImageUploading}
+                        disabled={isLpoOnlyEdit}
                       />
                     </div>
                   </div>
