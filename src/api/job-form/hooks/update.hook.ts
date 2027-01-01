@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { EditJobFormApi } from "../api/update";
 import { JobFormData } from "@/src/components/job/AddJobFormDialogue";
 
-
 export const useEditJobForm = ({
   form,
   onOpenChange,
@@ -17,7 +16,10 @@ export const useEditJobForm = ({
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: string; value: AddJobFormPayload }) => {
+    mutationFn: async (data: {
+      id: string;
+      value: Partial<AddJobFormPayload>;
+    }) => {
       return await EditJobFormApi(data.id, data.value);
     },
 
@@ -27,13 +29,13 @@ export const useEditJobForm = ({
       queryClient.invalidateQueries({
         queryKey: ["jobformById", variables.id],
       });
-    
+
       form.reset();
       onOpenChange(false);
     },
     onError: (error: unknown) => {
       const errorData = error as CustomError;
-      const errorMessage =  errorData.message;
+      const errorMessage = errorData.message;
       toast.error(errorMessage);
     },
   });
