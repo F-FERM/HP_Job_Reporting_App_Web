@@ -383,6 +383,29 @@ function ListJobForms() {
                               <Tooltip>
                                 <TooltipTrigger
                                   render={
+                                    <Button
+                                      type="button"
+                                      variant="editicon"
+                                      size="icon"
+                                      aria-label={`Edit ${label}`}
+                                      onClick={() => setJobToEdit(j)}
+                                    >
+                                      <Pencil className="size-4" />
+                                    </Button>
+                                  }
+                                />
+                                <TooltipContent>
+                                  {editLocked
+                                    ? "Edit (Only LPO number can be edited after 24 hours)"
+                                    : "Edit"}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+
+                            {canDeleteJob && (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
                                     <span
                                       tabIndex={editLocked ? 0 : undefined}
                                       className={
@@ -393,42 +416,23 @@ function ListJobForms() {
                                     >
                                       <Button
                                         type="button"
-                                        variant="editicon"
-                                        size="icon"
-                                        aria-label={`Edit ${label}`}
+                                        variant="deleteicon"
+                                        aria-label={`Delete ${label}`}
                                         disabled={editLocked}
                                         onClick={() => {
-                                          if (!editLocked) setJobToEdit(j);
+                                          if (!editLocked) setJobToDelete(j);
                                         }}
                                       >
-                                        <Pencil className="size-4" />
+                                        <Trash2 className="size-4" />
                                       </Button>
                                     </span>
                                   }
                                 />
                                 <TooltipContent>
                                   {editLocked
-                                    ? "Editing disabled 24 hours after submission"
-                                    : "Edit"}
+                                    ? "Deleting disabled 24 hours after submission"
+                                    : "Delete"}
                                 </TooltipContent>
-                              </Tooltip>
-                            )}
-
-                            {canDeleteJob && (
-                              <Tooltip>
-                                <TooltipTrigger
-                                  render={
-                                    <Button
-                                      type="button"
-                                      variant="deleteicon"
-                                      aria-label={`Delete ${label}`}
-                                      onClick={() => setJobToDelete(j)}
-                                    >
-                                      <Trash2 className="size-4" />
-                                    </Button>
-                                  }
-                                />
-                                <TooltipContent>Delete</TooltipContent>
                               </Tooltip>
                             )}
                           </>
